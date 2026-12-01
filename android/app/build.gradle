@@ -194,6 +194,8 @@ dependencies {
     // implementation "androidx.javascriptengine:javascriptengine:1.0.0-alpha07"
     // implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
     implementation 'wang.harlon.quickjs:wrapper-android:2.4.0'
+    // 头像裁剪读取 EXIF 方向（android.media.ExifInterface 需 API 24+，minSdk 21 用 androidx 版）
+    implementation 'androidx.exifinterface:exifinterface:1.3.6'
 
   if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

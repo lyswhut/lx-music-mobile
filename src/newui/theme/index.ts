@@ -12,6 +12,7 @@ export { MONO_FONT_FAMILY } from './fontFamily'
 export {
   ART_INK,
   ART_PALETTES,
+  AVATAR_CROP,
   AVATAR_ROW,
   BRAND_AVATAR,
   BUTTON,

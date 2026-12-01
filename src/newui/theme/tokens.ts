@@ -261,6 +261,8 @@ export const Z_LAYER = {
   lrcFloat: 75,
   /** 底部浮层 */
   sheet: 80,
+  /** 头像裁剪：盖在「修改」浮层之上，让位于提示胶囊 */
+  avatarCrop: 85,
   /** 提示胶囊：全站最高一层（硬件状态栏除外） */
   toast: 90,
 } as const
@@ -1449,6 +1451,29 @@ export const AVATAR_ROW = {
   previewFontSize: 24,
   /** 右列两钮上下间距 */
   actsGap: 8,
+} as const
+
+/* ================= 头像裁剪 ================= */
+
+// 全屏裁剪层：圆窗直径 = 舞台短边 - 2 × stagePadding；圆外压暗 + 1px 细描边
+export const AVATAR_CROP = {
+  /** 圆窗与舞台边缘的留白 */
+  stagePadding: 20,
+  /** 圆窗外压暗浓度（叠在深底上的黑） */
+  veilAlpha: 0.62,
+  /** 圆窗描边宽度与浓度 */
+  ringWidth: 1.5,
+  ringAlpha: 0.4,
+  /** 双指缩放上限（相对 cover 基准） */
+  maxZoom: 4,
+  /** 顶部标题区 */
+  headerPaddingTop: 16,
+  headerPaddingX: 24,
+  subMarginTop: 6,
+  /** 底部按钮区 */
+  actionsPaddingX: 24,
+  actionsPaddingTop: 16,
+  actionsGap: 12,
 } as const
 
 /* ================= 行尾移除钮 ================= */

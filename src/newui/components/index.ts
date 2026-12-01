@@ -3,6 +3,7 @@
  * 组件间跨模块引用一律走 '@/newui/components'；模块内组件互引可用相对路径。
  */
 export * from './Art'
+export * from './AvatarCrop'
 export * from './BrandAvatar'
 export * from './CardGrid'
 export * from './ChartArt'

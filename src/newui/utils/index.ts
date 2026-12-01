@@ -1,3 +1,9 @@
+export {
+  cropAvatarImage,
+  getAvatarSourceSize,
+  type AvatarCropRect,
+  type AvatarSourceSize,
+} from './avatarCrop'
 export { shade, withAlpha } from './color'
 export {
   getContentPlatformSnapshot,

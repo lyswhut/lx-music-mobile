@@ -78,6 +78,8 @@ export {
   type NewUiSourceStateKey,
 } from './sourceSheet'
 export {
+  NEW_UI_AVATAR_CROP_QUALITY,
+  NEW_UI_AVATAR_CROP_SIZE,
   NEW_UI_AVATAR_EXTS,
   NEW_UI_AVATAR_MAX_BYTES,
   NEW_UI_NICK_PICKS,

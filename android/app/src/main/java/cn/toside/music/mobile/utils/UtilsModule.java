@@ -6,7 +6,10 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -25,6 +28,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.exifinterface.media.ExifInterface;
 
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
@@ -36,10 +40,14 @@ import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.bridge.WritableNativeArray;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.util.Locale;
 import java.util.Objects;
 
 public class UtilsModule extends ReactContextBaseJavaModule {
+  /** 头像裁剪解码时整图长边的上限：512 方图远用不到更高分辨率，限住峰值内存 */
+  private static final int MAX_DECODE_DIM = 2048;
+
   private final ReactApplicationContext reactContext;
 
   private int listenerCount = 0;
@@ -506,6 +514,190 @@ public class UtilsModule extends ReactContextBaseJavaModule {
         promise.reject("ERROR", e);
       }
     }).start();
+  }
+
+  /**
+   * 读图片尺寸（按 EXIF 方向归正后的宽高）。
+   * 头像裁剪界面要靠它把屏幕上的圆窗换算成源图像素坐标，故不能直接用 RN 的 Image.getSize——后者不含 EXIF 旋转。
+   */
+  @ReactMethod
+  public void getImageSize(final String path, final Promise promise) {
+    new Thread(() -> {
+      try {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(path, bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+          promise.reject("E_IMAGE", "cannot decode image: " + path);
+          return;
+        }
+        boolean swapped = isOrientationSwapped(readExifOrientation(path));
+        WritableMap result = Arguments.createMap();
+        result.putInt("width", swapped ? bounds.outHeight : bounds.outWidth);
+        result.putInt("height", swapped ? bounds.outWidth : bounds.outHeight);
+        promise.resolve(result);
+      } catch (Exception e) {
+        promise.reject("E_IMAGE", e);
+      }
+    }).start();
+  }
+
+  /**
+   * 方形裁剪 + 旋转归正 + 缩放到 outSize，并以 JPEG 落盘到 dest。
+   * x / y / size 为 EXIF 归正后源图像素坐标下的方形裁剪区；裁剪区会按源图边界钳位。
+   * 缩放在解码时用 inSampleSize 先降采样，保证内存里只留比输出略大的位图。
+   */
+  @ReactMethod
+  public void cropImage(
+    final String src,
+    final String dest,
+    final double x,
+    final double y,
+    final double size,
+    final int outSize,
+    final int quality,
+    final Promise promise
+  ) {
+    new Thread(() -> {
+      Bitmap decoded = null;
+      Bitmap upright = null;
+      Bitmap cropped = null;
+      Bitmap scaled = null;
+      try {
+        if (size <= 0) {
+          promise.reject("E_CROP", "invalid crop size: " + size);
+          return;
+        }
+        int out = Math.max(16, outSize);
+        int q = Math.min(100, Math.max(1, quality));
+
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(src, bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+          promise.reject("E_CROP", "cannot decode image: " + src);
+          return;
+        }
+
+        // 2 的幂降采样：先保证裁剪区（size / sample）不小于输出尺寸，避免先放大再缩小；
+        // 再按整图解码上限抬采样——小裁剪区 + 超大原图时，只按裁剪区选采样会把整图解出来导致 OOM
+        int sample = 1;
+        while (size / (sample * 2) >= out) sample *= 2;
+        int maxDim = Math.max(bounds.outWidth, bounds.outHeight);
+        while (maxDim / sample > MAX_DECODE_DIM) sample *= 2;
+
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sample;
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        decoded = BitmapFactory.decodeFile(src, options);
+        if (decoded == null) {
+          promise.reject("E_CROP", "decode failed: " + src);
+          return;
+        }
+
+        int orientation = readExifOrientation(src);
+        upright = applyExifOrientation(decoded, orientation);
+
+        // 归正后整图尺寸与解码后实际尺寸的比例，用来把源坐标换算到解码位图上
+        boolean swapped = isOrientationSwapped(orientation);
+        int fullWidth = swapped ? bounds.outHeight : bounds.outWidth;
+        int fullHeight = swapped ? bounds.outWidth : bounds.outHeight;
+        int decodedWidth = upright.getWidth();
+        int decodedHeight = upright.getHeight();
+        double ratioX = (double) decodedWidth / fullWidth;
+        double ratioY = (double) decodedHeight / fullHeight;
+        double ratio = Math.min(ratioX, ratioY);
+
+        int side = Math.max(1, Math.min((int) Math.round(size * ratio), Math.min(decodedWidth, decodedHeight)));
+        int left = Math.max(0, Math.min((int) Math.round(x * ratioX), decodedWidth - side));
+        int top = Math.max(0, Math.min((int) Math.round(y * ratioY), decodedHeight - side));
+
+        cropped = Bitmap.createBitmap(upright, left, top, side, side);
+        scaled = Bitmap.createScaledBitmap(cropped, out, out, true);
+
+        File destFile = new File(dest);
+        File parent = destFile.getParentFile();
+        if (parent != null && !parent.exists()) parent.mkdirs();
+        FileOutputStream fos = new FileOutputStream(destFile);
+        boolean ok;
+        try {
+          ok = scaled.compress(Bitmap.CompressFormat.JPEG, q, fos);
+          fos.flush();
+        } finally {
+          fos.close();
+        }
+        if (!ok) {
+          destFile.delete();
+          promise.reject("E_CROP", "compress failed: " + dest);
+          return;
+        }
+        promise.resolve(null);
+      } catch (Exception e) {
+        promise.reject("E_CROP", e);
+      } finally {
+        // 逐层释放，注意 createScaledBitmap 在尺寸相同时可能直接返回源对象
+        if (scaled != null && scaled != cropped && scaled != upright && scaled != decoded) scaled.recycle();
+        if (cropped != null && cropped != upright && cropped != decoded) cropped.recycle();
+        if (upright != null && upright != decoded) upright.recycle();
+        if (decoded != null && !decoded.isRecycled()) decoded.recycle();
+      }
+    }).start();
+  }
+
+  /** 读 EXIF 方向；读不到按正常方向处理 */
+  private static int readExifOrientation(String path) {
+    try {
+      ExifInterface exif = new ExifInterface(path);
+      return exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+    } catch (Exception e) {
+      return ExifInterface.ORIENTATION_NORMAL;
+    }
+  }
+
+  /** 90/270 度转置方向会交换宽高 */
+  private static boolean isOrientationSwapped(int orientation) {
+    return orientation == ExifInterface.ORIENTATION_TRANSPOSE
+      || orientation == ExifInterface.ORIENTATION_ROTATE_90
+      || orientation == ExifInterface.ORIENTATION_TRANSVERSE
+      || orientation == ExifInterface.ORIENTATION_ROTATE_270;
+  }
+
+  /** 按 EXIF 方向把位图转正（含镜像）；正常方向直接返回原对象 */
+  private static Bitmap applyExifOrientation(Bitmap bitmap, int orientation) {
+    Matrix matrix = new Matrix();
+    switch (orientation) {
+      case ExifInterface.ORIENTATION_FLIP_HORIZONTAL:
+        matrix.setScale(-1, 1);
+        break;
+      case ExifInterface.ORIENTATION_ROTATE_180:
+        matrix.setRotate(180);
+        break;
+      case ExifInterface.ORIENTATION_FLIP_VERTICAL:
+        matrix.setScale(1, -1);
+        break;
+      case ExifInterface.ORIENTATION_TRANSPOSE:
+        matrix.setRotate(90);
+        matrix.postScale(-1, 1);
+        break;
+      case ExifInterface.ORIENTATION_ROTATE_90:
+        matrix.setRotate(90);
+        break;
+      case ExifInterface.ORIENTATION_TRANSVERSE:
+        matrix.setRotate(-90);
+        matrix.postScale(-1, 1);
+        break;
+      case ExifInterface.ORIENTATION_ROTATE_270:
+        matrix.setRotate(-90);
+        break;
+      default:
+        return bitmap;
+    }
+    try {
+      Bitmap rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+      return rotated != null ? rotated : bitmap;
+    } catch (Exception e) {
+      return bitmap;
+    }
   }
 }
 

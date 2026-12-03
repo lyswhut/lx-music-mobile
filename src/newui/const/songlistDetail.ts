@@ -74,6 +74,8 @@ export const NEW_UI_PLD_TOAST = {
   /** 收藏真 toggle：四步都要点下有感 */
   favSaving: '正在存进我的歌单…',
   boardSaving: '正在收录整张榜的歌曲 · 榜单较长，请稍候',
+  favSaved: '已存进我的歌单',
+  boardSaved: '整张榜已存进我的歌单',
   favRemoved: '已移出我的歌单',
   favFailed: '没弄成 · 网络或音源不稳，稍后再试',
   listDeleted: (name: string): string => `已删除「${name}」· 我的歌单已更新`,

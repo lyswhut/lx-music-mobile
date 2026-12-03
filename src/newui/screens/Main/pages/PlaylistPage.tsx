@@ -150,9 +150,12 @@ export const PlaylistPage = ({
           artSeed={`${NEW_UI_PLAYLIST_ART_SEED.pool}:${pl.id}`}
           artUri={pl.img ?? undefined}
           tint={PLATFORM_TINTS[pl.source as PlatformTintKey]}
+          // 热度/首数全缺失的平台（如 migu 目录分支）如实给空串：
+          // PlCard 见空 meta 整行不渲染，不再出现「只有圆点没有文字」的空点行；
+          // 有数据的平台（tx/wy 等）拼接结果非空，显示不变
           meta={[pl.play_count, pl.total ? `${pl.total} 首` : null]
             .filter(Boolean)
-            .join(' · ') || ' '}
+            .join(' · ')}
           onPress={() => handlePoolPress(pl)}
         />
       ))}

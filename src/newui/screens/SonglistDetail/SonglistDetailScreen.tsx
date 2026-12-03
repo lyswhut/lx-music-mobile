@@ -522,9 +522,10 @@ export const SonglistDetailScreen = ({
     // 全量导入可能几十秒：按下先给长 toast，成功 toast 由旧 listAction 内部发，失败兜底报错
     showNewUiToast(isRank ? NEW_UI_PLD_TOAST.boardSaving : NEW_UI_PLD_TOAST.favSaving, 'long')
     void (isRank
-      ? handleBoardCollect(info.id, headerInfo.name || info.name, info.source)
-      : handleCollect(info.id, info.source, headerInfo.name || info.name)
+      ? handleBoardCollect(info.id, headerInfo.name || info.name, info.source, { silent: true })
+      : handleCollect(info.id, info.source, headerInfo.name || info.name, { silent: true })
     )
+      .then(() => { showNewUiToast(isRank ? NEW_UI_PLD_TOAST.boardSaved : NEW_UI_PLD_TOAST.favSaved) })
       .catch(() => { showNewUiToast(NEW_UI_PLD_TOAST.favFailed) })
       .finally(() => { favBusyRef.current = false })
   }, [collectedList, headerInfo.name, info, isLocal, isRank])

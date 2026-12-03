@@ -52,7 +52,7 @@ export const NEW_UI_MINE_EDIT = '修改'
 export const NEW_UI_MINE_EMPTY = {
   recent: '暂无播放记录',
   /** 合一卡左半的空态：副行只留名词与数字，长句留在详情层 */
-  love: '还没有收藏 · 点歌曲右侧的爱心',
+  love: '还没有收藏',
 } as const
 
 /** 头像副行：本项目没有账号概念，数据全在本机 */

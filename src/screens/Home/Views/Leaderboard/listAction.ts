@@ -31,7 +31,7 @@ export const handlePlay = async(id: string, list?: LX.Music.MusicInfoOnline[], i
   }
 }
 
-export const handleCollect = async(id: string, name: string, source: LX.OnlineSource) => {
+export const handleCollect = async(id: string, name: string, source: LX.OnlineSource, options?: { silent?: boolean }) => {
   const listId = getListId(id)
   const targetList = listState.userList.find(l => l.sourceListId == listId)
   if (targetList) {
@@ -53,5 +53,6 @@ export const handleCollect = async(id: string, name: string, source: LX.OnlineSo
     source,
     sourceListId: listId,
   })
-  toast(global.i18n.t('collect_success'))
+  // silent：调用方（newui 详情层）自行投递收藏成功提示，避免与旧 toast 同时出现
+  if (!options?.silent) toast(global.i18n.t('collect_success'))
 }

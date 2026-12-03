@@ -9,8 +9,10 @@ import {
 
 import { NEW_UI_PLAYLIST_REC_TAG } from './usePlaylistCategories'
 
-/** 分类缓存上限（推荐 / 全部不计入）：推荐 + 5 个分类 + 全部 */
+/** 分类缓存上限（推荐 / 全部不计入）：推荐 + 5 个分类 + 全部；即横屏 / 宽屏档的自选胶囊容量 */
 export const PLAYLIST_TAG_RECENTS_LIMIT = 5
+/** 竖屏（phone 档）容量：一屏摆不下 5 枚，转竖屏按 FIFO 收掉最旧的，只留最新 3 枚 */
+export const PLAYLIST_TAG_RECENTS_LIMIT_PHONE = 3
 const STORAGE_KEY = 'newui.playlistTagRecents'
 
 type RecentTag = ChipRowItem
@@ -93,6 +95,22 @@ export const rememberPlaylistTag = (tag: RecentTag): void => {
   if (currentList.some(item => String(item.key) === key)) return
   const next = [...currentList, { key, label: tag.label }].slice(-PLAYLIST_TAG_RECENTS_LIMIT)
   store = { ...store, [lastSource]: next }
+  dirty = true
+  publish()
+  void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(store)).catch(() => {})
+}
+
+/**
+ * 按当前横竖屏档位收缩自选胶囊缓存：超出容量即按 FIFO 淘汰最旧几枚，只留最新 limit 枚。
+ * 转屏收缩走这里（真删并落盘，回转屏不补回）；容量变大不动存量。
+ * 被收掉的分类若恰是当前选中项：chip 行装配侧本就给选中项兜底显示（不依赖缓存命中），
+ * 选中态与 String(key) 归一化逻辑都不受影响，这里不碰选中态。
+ */
+export const clampPlaylistTagRecents = (limit: number): void => {
+  const currentList = store[lastSource] ?? []
+  // 只收缩不扩张：竖屏→横屏不需要补回，同容量/更空也直接跳过（避免无谓落盘）
+  if (currentList.length <= limit) return
+  store = { ...store, [lastSource]: currentList.slice(-limit) }
   dirty = true
   publish()
   void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(store)).catch(() => {})

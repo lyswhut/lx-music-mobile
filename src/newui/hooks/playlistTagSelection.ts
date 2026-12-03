@@ -29,10 +29,13 @@ const subscribe = (listener: () => void) => {
 
 /** 选中一个分类（chip 行 / 全部分类浮层共用这一个写入口） */
 export const selectPlaylistTag = (next: PlaylistTagSelection) => {
-  if (next.key === current.key && next.label === current.label) return
+  // 部分平台（tx）的 tagId 运行时是数字，统一收成字符串再存：
+  // chip 行的缓存侧已归一化，若这里存裸数字，渲染侧 === 比对必挂（回显不置选中态）
+  const key = String(next.key)
+  if (key === current.key && next.label === current.label) return
   // 选分类的入口都在这里记入本地 FIFO 缓存；「推荐」空 key 由缓存侧跳过
-  rememberPlaylistTag(next)
-  current = next
+  rememberPlaylistTag({ key, label: next.label })
+  current = { key, label: next.label }
   listeners.forEach(listener => listener())
 }
 

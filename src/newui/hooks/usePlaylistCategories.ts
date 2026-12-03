@@ -64,7 +64,9 @@ export const usePlaylistCategories = (): PlaylistCategoriesState => {
           .filter(group => (group.list?.length ?? 0) > 0)
           .map(group => ({
             label: group.name,
-            items: (group.list ?? []).map(tag => ({ key: tag.id, label: tag.name })),
+            // 部分平台（tx）运行时 tagId 是数字，在源头统一收成字符串，
+            // 与选中态 / chip 缓存的比对口径一致
+            items: (group.list ?? []).map(tag => ({ key: String(tag.id), label: tag.name })),
           }))
         // 全量标签总数（跨组求和）
         const totalTags = nextGroups.reduce((sum, group) => sum + group.items.length, 0)

@@ -51,6 +51,7 @@ import {
   useNewUiSystemBar,
   usePlayQueue,
   useSafeArea,
+  useWideLayout,
 } from '@/newui/hooks'
 import {
   FONT_SIZE,
@@ -79,6 +80,13 @@ export interface PlayerScreenProps {
 export const PlayerScreen = ({ componentId }: PlayerScreenProps) => {
   const theme = useTheme()
   const { top, bottom } = useSafeArea()
+  // 宽屏（横屏 / 车机 / PAD）：唱盘与歌词左右并排，底部通栏传输与控制
+  const { variant, windowHeight } = useWideLayout()
+  const wideLayout = variant === 'wide'
+  // 矮横屏按可用高度收唱盘，避免把歌词和底部控制挤出屏幕
+  const wideDiscSize = Math.round(
+    Math.min(PLAYER.discSize + 48, Math.max(110, windowHeight * 0.34)),
+  )
   useNewUiSystemBar(componentId)
   // 唱盘自转是 JS 驱动的 60fps 动画，等本层 appear 后再起，避免和转场抢帧。
   const appeared = useLayerAppeared(componentId)
@@ -175,6 +183,84 @@ export const PlayerScreen = ({ componentId }: PlayerScreenProps) => {
     setLyricOn(direction === 'right')
   }, [])
 
+  // 两版共用的元素：曲目信息 / 来源 / 传输 / 工具，避免两套壳各写一份动作
+  const metaNode = (
+    <PlayerMeta
+      title={musicInfo.name || NEW_UI_PLAYER_NO_SONG}
+      artist={musicInfo.album ? `${musicInfo.singer} — ${musicInfo.album}` : musicInfo.singer}
+      loved={loved}
+      onToggleFav={toggleFav}
+    />
+  )
+  const sourceNode = (
+    <PlayerSource
+      sourceLabel={sourceMeta?.short}
+      sourceTint={sourceTint}
+      qualityLabel={qualityLabel}
+      text={newUiPlayerApiSourceText(apiName)}
+    />
+  )
+  const prevButton = (
+    <PcButton kind="ghost" name="prev" onPress={handlePrevPress} accessibilityLabel="上一曲" />
+  )
+  const mainButton = (
+    <PcButton
+      kind="main"
+      name={playing ? 'pause' : 'play'}
+      onPress={togglePlay}
+    />
+  )
+  const nextButton = (
+    <PcButton kind="ghost" name="next" onPress={() => { void playNext() }} accessibilityLabel="下一曲" />
+  )
+  const timerTool = (
+    <PlayerToolButton
+      name={timerTime > 0 ? 'timerOn' : 'timer'}
+      accessibilityLabel={timerTime > 0 ? NEW_UI_PLAYER_TOOL_ARIA.timerOn(formatDuration(timerTime)) : NEW_UI_PLAYER_TOOL_ARIA.timerOff}
+      onPress={() => { setOpenSheet('timer') }}
+    />
+  )
+  const loopTool = (
+    <PlayerToolButton
+      name={modeMeta.icon}
+      accessibilityLabel={newUiPlayerLoopAria(modeMeta.label)}
+      onPress={handleLoopToggle}
+    />
+  )
+  const floatTool = (
+    <PlayerToolButton
+      name={floatEnabled ? 'floatOn' : 'float'}
+      accessibilityLabel={floatEnabled ? NEW_UI_PLAYER_TOOL_ARIA.floatOn : NEW_UI_PLAYER_TOOL_ARIA.floatOff}
+      onPress={toggleFloat}
+    />
+  )
+  const commentTool = (
+    <PlayerToolButton
+      name="comment"
+      accessibilityLabel={NEW_UI_PLAYER_TOOL_ARIA.comment}
+      onPress={() => {
+        // 评论只对在线曲目有意义：本地曲 / 无歌时如实提示，不开空面板
+        if (playMusicInfo.musicInfo == null) {
+          showNewUiToast(NEW_UI_SHEET_COMMENT.noSong)
+          return
+        }
+        if (commentMusic == null) {
+          showNewUiToast(NEW_UI_SHEET_COMMENT.localSong)
+          return
+        }
+        setOpenSheet('comment')
+      }}
+    />
+  )
+  // 播放列表：图标复用 list，条数只写在无障碍名上
+  const listTool = (
+    <PlayerToolButton
+      name="list"
+      accessibilityLabel={newUiPlayerQueueAria(queueHasSong ? queueRows.length : null)}
+      onPress={() => { setOpenSheet('queue') }}
+    />
+  )
+
   return (
     <View
       nativeID="newui.player.content"
@@ -199,102 +285,114 @@ export const PlayerScreen = ({ componentId }: PlayerScreenProps) => {
         qualityLabel={qualityLabel}
       />
 
-      {/* 唱片 ↔ 歌词舞台（横滑切换） */}
-      <View style={styles.stage}>
-        <PlayerStageSwipe
-          phase={lyricOn ? 'lyric' : 'disc'}
-          onSwipe={handleStageSwipe}
-          enabled={openSheet == null}
-        >
-          {lyricOn ? (
-            lrcLines.length > 0 ? (
-              <LyricList lines={lrcLines} activeIndex={lrcIndex} note={NEW_UI_PLAYER_LYRIC_NOTE} />
-            ) : (
-              <Text style={[styles.emptyLyric, { color: theme.colors.text3 }]}>
-                {NEW_UI_PLAYER_LYRIC_EMPTY}
-              </Text>
-            )
-          ) : musicInfo.id ? (
-            <DiscArt playing={playing && appeared} artSeed={artSeed} artUri={musicInfo.pic ?? undefined} />
-          ) : (
-            <Text style={[styles.emptyLyric, { color: theme.colors.text3 }]}>
-              {NEW_UI_PLAYER_NO_SONG}
-            </Text>
-          )}
-        </PlayerStageSwipe>
-      </View>
+      {wideLayout ? (
+        <>
+          {/* 宽屏：左唱盘 / 右歌词并排，不再横滑切换 */}
+          <View style={styles.wideBody}>
+            <View style={styles.wideStage}>
+              {musicInfo.id ? (
+                <DiscArt
+                  playing={playing && appeared}
+                  artSeed={artSeed}
+                  artUri={musicInfo.pic ?? undefined}
+                  size={wideDiscSize}
+                />
+              ) : (
+                <Text style={[styles.emptyLyric, { color: theme.colors.text3 }]}>
+                  {NEW_UI_PLAYER_NO_SONG}
+                </Text>
+              )}
+            </View>
+            <View style={styles.wideSide}>
+              {metaNode}
+              {sourceNode}
+              <View style={styles.wideLyric}>
+                {lrcLines.length > 0 ? (
+                  <LyricList lines={lrcLines} activeIndex={lrcIndex} note={NEW_UI_PLAYER_LYRIC_NOTE} />
+                ) : (
+                  <Text style={[styles.emptyLyric, { color: theme.colors.text3 }]}>
+                    {NEW_UI_PLAYER_LYRIC_EMPTY}
+                  </Text>
+                )}
+              </View>
+            </View>
+          </View>
 
-      {/* 指示点纯视觉，不挂点击 */}
-      <StageDots lyricOn={lyricOn} />
+          {/* 底部通栏：进度 + 左工具 / 中传输 / 右工具 */}
+          <View style={styles.wideBottom}>
+            <SeekControl ratio={ratio} onCommit={handleSeekCommit} />
+            <SeekTime currentText={nowPlayTimeStr} durationText={maxPlayTimeStr} />
+            <View style={styles.wideActions}>
+              <View style={styles.wideToolGroup}>
+                {loopTool}
+                {floatTool}
+              </View>
+              <View style={[styles.controls, styles.wideTransport]}>
+                {prevButton}
+                {mainButton}
+                {nextButton}
+              </View>
+              <View style={styles.wideToolGroup}>
+                {timerTool}
+                {commentTool}
+                {listTool}
+              </View>
+            </View>
+          </View>
+        </>
+      ) : (
+        <>
+          {/* 唱片 ↔ 歌词舞台（横滑切换） */}
+          <View style={styles.stage}>
+            <PlayerStageSwipe
+              phase={lyricOn ? 'lyric' : 'disc'}
+              onSwipe={handleStageSwipe}
+              enabled={openSheet == null}
+            >
+              {lyricOn ? (
+                lrcLines.length > 0 ? (
+                  <LyricList lines={lrcLines} activeIndex={lrcIndex} note={NEW_UI_PLAYER_LYRIC_NOTE} />
+                ) : (
+                  <Text style={[styles.emptyLyric, { color: theme.colors.text3 }]}>
+                    {NEW_UI_PLAYER_LYRIC_EMPTY}
+                  </Text>
+                )
+              ) : musicInfo.id ? (
+                <DiscArt playing={playing && appeared} artSeed={artSeed} artUri={musicInfo.pic ?? undefined} />
+              ) : (
+                <Text style={[styles.emptyLyric, { color: theme.colors.text3 }]}>
+                  {NEW_UI_PLAYER_NO_SONG}
+                </Text>
+              )}
+            </PlayerStageSwipe>
+          </View>
 
-      <PlayerMeta
-        title={musicInfo.name || NEW_UI_PLAYER_NO_SONG}
-        artist={musicInfo.album ? `${musicInfo.singer} — ${musicInfo.album}` : musicInfo.singer}
-        loved={loved}
-        onToggleFav={toggleFav}
-      />
+          {/* 指示点纯视觉，不挂点击 */}
+          <StageDots lyricOn={lyricOn} />
 
-      <PlayerSource
-        sourceLabel={sourceMeta?.short}
-        sourceTint={sourceTint}
-        qualityLabel={qualityLabel}
-        text={newUiPlayerApiSourceText(apiName)}
-      />
+          {metaNode}
+          {sourceNode}
 
-      <SeekControl ratio={ratio} onCommit={handleSeekCommit} />
-      <SeekTime currentText={nowPlayTimeStr} durationText={maxPlayTimeStr} />
+          <SeekControl ratio={ratio} onCommit={handleSeekCommit} />
+          <SeekTime currentText={nowPlayTimeStr} durationText={maxPlayTimeStr} />
 
-      <View style={styles.controls}>
-        {/* playPrev/playNext 首参是 isAutoToggle，不能直接接 onPress，需无参转接 */}
-        <PcButton kind="ghost" name="prev" onPress={handlePrevPress} accessibilityLabel="上一曲" />
-        <PcButton
-          kind="main"
-          name={playing ? 'pause' : 'play'}
-          onPress={togglePlay}
-        />
-        <PcButton kind="ghost" name="next" onPress={() => { void playNext() }} accessibilityLabel="下一曲" />
-      </View>
+          <View style={styles.controls}>
+            {/* playPrev/playNext 首参是 isAutoToggle，不能直接接 onPress，需无参转接 */}
+            {prevButton}
+            {mainButton}
+            {nextButton}
+          </View>
 
-      {/* 工具行：定时 / 循环 / LRC 浮窗 / 评论 / 播放列表，状态只靠换图标 */}
-      <View style={styles.tools}>
-        <PlayerToolButton
-          name={timerTime > 0 ? 'timerOn' : 'timer'}
-          accessibilityLabel={timerTime > 0 ? NEW_UI_PLAYER_TOOL_ARIA.timerOn(formatDuration(timerTime)) : NEW_UI_PLAYER_TOOL_ARIA.timerOff}
-          onPress={() => setOpenSheet('timer')}
-        />
-        <PlayerToolButton
-          name={modeMeta.icon}
-          accessibilityLabel={newUiPlayerLoopAria(modeMeta.label)}
-          onPress={handleLoopToggle}
-        />
-        <PlayerToolButton
-          name={floatEnabled ? 'floatOn' : 'float'}
-          accessibilityLabel={floatEnabled ? NEW_UI_PLAYER_TOOL_ARIA.floatOn : NEW_UI_PLAYER_TOOL_ARIA.floatOff}
-          onPress={toggleFloat}
-        />
-        <PlayerToolButton
-          name="comment"
-          accessibilityLabel={NEW_UI_PLAYER_TOOL_ARIA.comment}
-          onPress={() => {
-            // 评论只对在线曲目有意义：本地曲 / 无歌时如实提示，不开空面板
-            if (playMusicInfo.musicInfo == null) {
-              showNewUiToast(NEW_UI_SHEET_COMMENT.noSong)
-              return
-            }
-            if (commentMusic == null) {
-              showNewUiToast(NEW_UI_SHEET_COMMENT.localSong)
-              return
-            }
-            setOpenSheet('comment')
-          }}
-        />
-        {/* 播放列表：图标复用 list，条数只写在无障碍名上 */}
-        <PlayerToolButton
-          name="list"
-          accessibilityLabel={newUiPlayerQueueAria(queueHasSong ? queueRows.length : null)}
-          onPress={() => { setOpenSheet('queue') }}
-        />
-      </View>
+          {/* 工具行：定时 / 循环 / LRC 浮窗 / 评论 / 播放列表，状态只靠换图标 */}
+          <View style={styles.tools}>
+            {timerTool}
+            {loopTool}
+            {floatTool}
+            {commentTool}
+            {listTool}
+          </View>
+        </>
+      )}
 
       <TimerSheet
         visible={openSheet === 'timer'}
@@ -362,5 +460,49 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: PLAYER.toolsGap,
+  },
+  /** 宽屏：唱盘 / 歌词左右分栏 */
+  wideBody: {
+    flex: 1,
+    minHeight: 0,
+    flexDirection: 'row',
+    gap: PLAYER.paddingX,
+    paddingVertical: PLAYER.stagePaddingY,
+  },
+  wideStage: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wideSide: {
+    flex: 1,
+    minWidth: 0,
+  },
+  wideLyric: {
+    flex: 1,
+    minHeight: 0,
+    marginTop: PLAYER.sourceMarginTop + 8,
+  },
+  /** 宽屏底部通栏：进度条满宽，操作行三组分布 */
+  wideBottom: {
+    flexShrink: 0,
+  },
+  wideActions: {
+    marginTop: PLAYER.controlsMarginTop,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  wideToolGroup: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  wideTransport: {
+    marginTop: 0,
+    flexShrink: 0,
   },
 })

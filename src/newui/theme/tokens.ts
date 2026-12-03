@@ -588,6 +588,46 @@ export const WIDE_STRUCTURAL = {
 /** 宽屏档结构度量对象的类型（消费侧的 `wide?.x ?? 竖屏基线` 与 `topbarHeight` 第二入参都吃它） */
 export type WideStructural = typeof WIDE_STRUCTURAL
 
+/* ================= 双版 UI：宽屏左侧播放抽屉 ================= */
+
+/**
+ * 非手机竖屏（横屏 / 车机 / PAD）的左侧导航栏度量。
+ * 宽度按窗口宽比例取并夹在 min/max 之间；导航竖向排列，播放条在底部通栏。
+ */
+export const CAR_DRAWER = {
+  minWidth: 176,
+  maxWidth: 220,
+  widthRatio: 0.2,
+  paddingX: 12,
+  paddingTop: 20,
+  paddingBottom: 12,
+  navGap: 2,
+  navItemHeight: 44,
+  navIcon: 20,
+  navLabelSize: 13,
+  navRadius: 12,
+  navItemPaddingX: 14,
+  navItemGap: 10,
+} as const
+
+/** 宽屏底部通栏播放条：左曲目信息、中传输 + 进度、右收藏 */
+export const WIDE_BAR = {
+  paddingX: 16,
+  paddingY: 8,
+  leftWidth: 250,
+  rightWidth: 72,
+  gap: 16,
+  artSize: 44,
+  artRadius: 10,
+  metaGap: 3,
+  titleSize: 14,
+  artistSize: 12,
+  transportGap: 18,
+  transportSize: 36,
+  mainSize: 42,
+  seekGap: 2,
+} as const
+
 export const PL_CARD = {
   /** 标题：上边距 8、行高 1.35、最多两行 */
   titleMarginTop: 8,
@@ -1759,6 +1799,12 @@ export const wideContentWidth = (windowWidth: number): number => {
   const maxWidth = wideContentMaxWidthOf(windowWidth)
   return maxWidth === undefined ? windowWidth : Math.min(windowWidth, maxWidth)
 }
+
+/** 宽屏左侧导航栏宽 = 窗口宽 × 比例，夹在 CAR_DRAWER.minWidth / maxWidth 之间 */
+export const carDrawerWidthOf = (windowWidth: number): number =>
+  Math.round(
+    Math.min(CAR_DRAWER.maxWidth, Math.max(CAR_DRAWER.minWidth, windowWidth * CAR_DRAWER.widthRatio)),
+  )
 
 /**
  * 网格单卡宽 = (盒宽 − 两侧内衬 − 列间隙 × (列数 − 1)) / 列数。

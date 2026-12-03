@@ -4,7 +4,16 @@ import { Navigation } from 'react-native-navigation'
 
 import { useSettingValue } from '@/store/setting/hook'
 
-import { ConfirmSheet, NewUiToastHost, PageViewport, PlayCircle, TabBar, TopBar } from '@/newui/components'
+import {
+  ConfirmSheet,
+  NewUiToastHost,
+  PageViewport,
+  PlaybackBar,
+  PlayCircle,
+  TabBar,
+  TopBar,
+  WideNavSidebar,
+} from '@/newui/components'
 import {
   NEW_UI_SEARCH_PLACEHOLDER,
   NEW_UI_SETTING_LABELS,
@@ -12,11 +21,19 @@ import {
   PLATFORM_SOURCE_KEYS,
   type NewUiTabKey,
 } from '@/newui/const'
-import { useApiSupport, emitPageEndReached, useNickName, useRecentPlayRecorder, useSafeArea } from '@/newui/hooks'
+import {
+  emitPageEndReached,
+  useApiSupport,
+  useNickName,
+  useRecentPlayRecorder,
+  useSafeArea,
+  useWideLayout,
+  WideContentInsetContext,
+} from '@/newui/hooks'
 // 直连 navigation/entry（绕开桶口），与各页跳播放同一做法，防 register→screens→pages 循环引用
 import { pushNewUiPlayer, pushNewUiSearch } from '@/newui/navigation/entry'
 import { fuseGestureBar, subscribeNewUiTab } from '@/newui/utils'
-import { RANK_PAGING, newUiStatusBarStyle, useTheme, useThemeMode } from '@/newui/theme'
+import { RANK_PAGING, carDrawerWidthOf, newUiStatusBarStyle, useTheme, useThemeMode } from '@/newui/theme'
 
 import { MinePage, PlaylistPage, RankPage, SettingPage } from './pages'
 import { CreateListSheet, MoreSheet, NameSheet, PlTagsSheet, SourceSheet } from './sheets'
@@ -50,6 +67,11 @@ export const MainScreen = ({ componentId }: MainScreenProps) => {
   const theme = useTheme()
   const { scheme } = useThemeMode()
   const { top, bottom } = useSafeArea()
+  // 双版 UI：手机竖屏走现有底部 Tab 栏，其余（横屏 / 车机 / PAD）走左导航 + 底部播放条
+  const { variant, windowWidth } = useWideLayout()
+  const drawerLayout = variant === 'wide'
+  // 左侧导航占宽：页面子树按扣掉导航后的内容列宽排版（4 列网格才不会被挤成 3 列）
+  const sidebarWidth = drawerLayout ? carDrawerWidthOf(windowWidth) : 0
   // 顶栏头像与本页、浮层预览读同一份昵称 / 头像状态；未设置时回落品牌首字母
   const { initial: avatarText, avatarUri } = useNickName()
   const [tabKey, setTabKey] = useState<NewUiTabKey>('playlist')
@@ -181,46 +203,75 @@ export const MainScreen = ({ componentId }: MainScreenProps) => {
     bottom,
   ])
 
+  const viewportNode = (
+    <PageViewport
+      key={tabKey}
+      bottomInset={bottom}
+      // 触底广播：三页共用的滚动容器只负责「到底了」，由页面经 usePageEndReached 注册处理；
+      // 触发线取距底 160px（RANK_PAGING）
+      endReachedDistance={RANK_PAGING.endReachedDistance}
+      onEndReached={emitPageEndReached}
+      onPinnedChange={setPinned}
+      topInset={top}
+    >
+      {pageNode}
+    </PageViewport>
+  )
+  // 自带滚动容器的页不再套 PageViewport：触底信号直连页面自身逻辑，不走 usePageEndReached 总线
+  const contentNode = SELF_SCROLLING_TABS.includes(tabKey) ? pageNode : viewportNode
+
+  const topBarNode = (
+    <TopBar
+      avatarText={avatarText}
+      avatarImageUri={avatarUri}
+      onAvatarPress={handleAvatarPress}
+      onSearchPress={handleSearchPress}
+      searchPlaceholder={NEW_UI_SEARCH_PLACEHOLDER}
+      sourceDot={sourceDot}
+      // 顶栏音源钮：手机端音源入口
+      onSourcePress={openSourceSheet}
+      pinned={pinned}
+      topInset={top}
+    />
+  )
+
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.bg }]}>
-      {/* 自带滚动容器的页不再套 PageViewport：触底信号直连页面自身逻辑，不走 usePageEndReached 总线 */}
-      {SELF_SCROLLING_TABS.includes(tabKey)
-        ? pageNode
-        : (
-          <PageViewport
-            key={tabKey}
-            bottomInset={bottom}
-            // 触底广播：三页共用的滚动容器只负责「到底了」，由页面经 usePageEndReached 注册处理；
-            // 触发线取距底 160px（RANK_PAGING）
-            endReachedDistance={RANK_PAGING.endReachedDistance}
-            onEndReached={emitPageEndReached}
-            onPinnedChange={setPinned}
-            topInset={top}
-          >
-            {pageNode}
-          </PageViewport>
-        )}
-      <TopBar
-        avatarText={avatarText}
-        avatarImageUri={avatarUri}
-        onAvatarPress={handleAvatarPress}
-        onSearchPress={handleSearchPress}
-        searchPlaceholder={NEW_UI_SEARCH_PLACEHOLDER}
-        sourceDot={sourceDot}
-        // 顶栏音源钮：手机端音源入口
-        onSourcePress={openSourceSheet}
-        pinned={pinned}
-        topInset={top}
-      />
-      <View style={styles.tabBarWrap}>
-        <TabBar
-          items={NEW_UI_TABS}
-          activeKey={tabKey}
-          bottomInset={bottom}
-          onSelect={handleSelect}
-          centerSlot={centerSlot}
-        />
-      </View>
+      {drawerLayout ? (
+        /* 宽屏版：左侧导航 + 右侧内容（顶栏只覆盖内容列）+ 底部通栏播放条 */
+        <>
+          <View style={styles.drawerRow}>
+            <WideNavSidebar
+              items={NEW_UI_TABS}
+              activeKey={tabKey}
+              onSelect={handleSelect}
+              topInset={top}
+            />
+            <View style={styles.drawerMain}>
+              {/* 页面按扣掉左导航后的内容列宽排版 */}
+              <WideContentInsetContext.Provider value={sidebarWidth}>
+                {contentNode}
+              </WideContentInsetContext.Provider>
+              {topBarNode}
+            </View>
+          </View>
+          <PlaybackBar onOpenPlayer={handlePlayCirclePress} />
+        </>
+      ) : (
+        <>
+          {contentNode}
+          {topBarNode}
+          <View style={styles.tabBarWrap}>
+            <TabBar
+              items={NEW_UI_TABS}
+              activeKey={tabKey}
+              bottomInset={bottom}
+              onSelect={handleSelect}
+              centerSlot={centerSlot}
+            />
+          </View>
+        </>
+      )}
       {/* 浮层按 z-index 排在最后：sheet 80、toast 90 */}
       {/* 音源设置浮层：盖过 Tab 栏 */}
       <SourceSheet
@@ -274,6 +325,16 @@ MainScreen.displayName = 'NewUIMainScreen'
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  /** 宽屏版：左抽屉 + 右内容 */
+  drawerRow: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  /** 内容列：顶栏绝对定位只吃这一列，不压到抽屉 */
+  drawerMain: {
+    flex: 1,
+    minWidth: 0,
   },
   /** Tab 栏：底部绝对定位浮层 */
   tabBarWrap: {

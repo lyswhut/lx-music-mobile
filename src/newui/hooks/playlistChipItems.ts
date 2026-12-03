@@ -7,7 +7,7 @@ import { NEW_UI_PLAYLIST_REC_TAG } from './usePlaylistCategories'
 import type { PlaylistTagSelection } from './playlistTagSelection'
 
 /**
- * 歌单页分类 chip 行装配：首位「推荐」+ 本地 FIFO 缓存（最多 3 枚，按平台分桶），
+ * 歌单页分类 chip 行装配：首位「推荐」+ 本地 FIFO 缓存（最多 5 枚，按平台分桶），
  * 去重保证 key 唯一；选中项在缓存读盘完成前也兜底显示。
  */
 export const usePlaylistChipItems = (

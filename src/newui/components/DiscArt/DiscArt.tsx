@@ -13,13 +13,15 @@ export interface DiscArtProps {
   artSeed: string
   /** 封面图地址；无图时 Art 画程序化底 */
   artUri?: string
+  /** 直径；缺省用 PLAYER.discSize（宽屏播放页按窗口高传更大 / 更小的值） */
+  size?: number
 }
 
 /**
  * 播放页唱片：全圆封面 + 内圈刻纹 + 中心孔 + 外圈高光，播放时匀速自转。
  * 用链式 Animated.timing（JS 驱动）模拟 CSS 无限旋转：暂停记住角度、恢复接着转。
  */
-export const DiscArt = memo(({ playing, artSeed, artUri }: DiscArtProps) => {
+export const DiscArt = memo(({ playing, artSeed, artUri, size: sizeProp }: DiscArtProps) => {
   const spin = useRef(new Animated.Value(0)).current
   const playingRef = useRef(playing)
   const animRef = useRef<Animated.CompositeAnimation | null>(null)
@@ -71,11 +73,12 @@ export const DiscArt = memo(({ playing, artSeed, artUri }: DiscArtProps) => {
     }
   }, [playing, spin])
 
-  const size = PLAYER.discSize
+  const size = sizeProp ?? PLAYER.discSize
   const hole = Math.round(size * PLAYER.discHoleRatio)
+  const radius = size / 2
 
   return (
-    <View style={[styles.shell, { width: size, height: size }, SHADOW.card]}>
+    <View style={[styles.shell, { width: size, height: size, borderRadius: radius }, SHADOW.card]}>
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate }] }]}>
         <Art width={size} height={size} radius={RADIUS.full} seed={artSeed} imageUri={artUri} />
         {/* 中心孔（直径约 24%，居中） */}
@@ -99,6 +102,7 @@ export const DiscArt = memo(({ playing, artSeed, artUri }: DiscArtProps) => {
         style={[
           styles.ring,
           {
+            borderRadius: radius,
             borderWidth: PLAYER.discInnerRing,
             borderColor: withAlpha(ART_INK.veil, PLAYER.discInnerRingAlpha),
           },
@@ -106,7 +110,10 @@ export const DiscArt = memo(({ playing, artSeed, artUri }: DiscArtProps) => {
       />
       <View
         pointerEvents="none"
-        style={[styles.ring, { borderWidth: 1, borderColor: withAlpha(ART_INK.fg, PLAYER.discRingAlpha) }]}
+        style={[
+          styles.ring,
+          { borderRadius: radius, borderWidth: 1, borderColor: withAlpha(ART_INK.fg, PLAYER.discRingAlpha) },
+        ]}
       />
     </View>
   )
@@ -114,11 +121,8 @@ export const DiscArt = memo(({ playing, artSeed, artUri }: DiscArtProps) => {
 
 DiscArt.displayName = 'NewUIDiscArt'
 
-const DISC_RADIUS = PLAYER.discSize / 2
-
 const styles = StyleSheet.create({
   shell: {
-    borderRadius: DISC_RADIUS,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -131,6 +135,5 @@ const styles = StyleSheet.create({
   },
   ring: {
     ...StyleSheet.absoluteFillObject,
-    borderRadius: DISC_RADIUS,
   },
 })

@@ -67,4 +67,4 @@ export {
   type SmoothProgress,
   type SmoothProgressOptions,
 } from './useSmoothProgress'
-export { useWideLayout, type WideLayout } from './useWideLayout'
+export { useWideLayout, WideContentInsetContext, type WideLayout } from './useWideLayout'

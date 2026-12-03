@@ -11,6 +11,6 @@ export const useGridItemWidth = (
   columns?: number,
   columnGap?: number,
 ): number => {
-  const { windowWidth, columns: tierColumns, columnGap: tierColumnGap } = useWideLayout()
-  return gridItemWidth(windowWidth, columns ?? tierColumns, columnGap ?? tierColumnGap ?? CARD_GRID.columnGap)
+  const { contentWidth, columns: tierColumns, columnGap: tierColumnGap } = useWideLayout()
+  return gridItemWidth(contentWidth, columns ?? tierColumns, columnGap ?? tierColumnGap ?? CARD_GRID.columnGap)
 }

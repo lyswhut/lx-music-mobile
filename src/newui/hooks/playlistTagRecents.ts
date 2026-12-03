@@ -9,8 +9,8 @@ import {
 
 import { NEW_UI_PLAYLIST_REC_TAG } from './usePlaylistCategories'
 
-/** 分类缓存上限（推荐 / 全部不计入） */
-export const PLAYLIST_TAG_RECENTS_LIMIT = 3
+/** 分类缓存上限（推荐 / 全部不计入）：推荐 + 5 个分类 + 全部 */
+export const PLAYLIST_TAG_RECENTS_LIMIT = 5
 const STORAGE_KEY = 'newui.playlistTagRecents'
 
 type RecentTag = ChipRowItem
@@ -115,6 +115,6 @@ const subscribe = (listener: () => void): (() => void) => {
 
 const getSnapshot = (): readonly RecentTag[] => snapshot
 
-/** 最近选中的分类（最多 3 枚，共用同一份稳定快照） */
+/** 最近选中的分类（最多 5 枚，共用同一份稳定快照） */
 export const usePlaylistTagRecents = (): readonly RecentTag[] =>
   useSyncExternalStore(subscribe, getSnapshot, getSnapshot)

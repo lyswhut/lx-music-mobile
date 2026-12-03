@@ -249,7 +249,8 @@ export const MinibarSnapped = memo(
           />
         </Animated.View>
         {/* 外圈进度弧：整环打底 + 品牌色按进度覆盖（0 时只剩打底环），静止不跟碟转 */}
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {/* 铺到描边外沿：absoluteFill 会被 1px 描边挤进内圈，导致圆环偏心、右下弧被圆形裁剪削薄 */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1, width: size, height: size }}>
           <Svg width={size} height={size}>
             <Circle
               cx={size / 2}

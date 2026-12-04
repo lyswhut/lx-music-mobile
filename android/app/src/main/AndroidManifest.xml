@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
       android:name=".MainApplication"
@@ -98,8 +100,8 @@
         android:authorities="${applicationId}.provider"
         android:exported="false"
         android:grantUriPermissions="true">
-        <!-- you might need the tools:replace thing to workaround rn-fetch-blob or other definitions of provider -->
-        <!-- just make sure if you "replace" here that you include all the paths you are replacing *plus* the cache path we use -->
+        <!-- you might need the tools:replace thing to workaround rn-fetch-blob or other definitions -->
+        <!-- just make sure if "replace" here that you include all the paths you are replacing *plus* the cache path we use -->
         <meta-data tools:replace="android:resource"
           android:name="android.support.FILE_PROVIDER_PATHS"
           android:resource="@xml/file_paths" />

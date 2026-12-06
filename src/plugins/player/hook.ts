@@ -63,7 +63,7 @@ const pollTrackPlayerStates = [
   State.Buffering,
 ] as const
 /**
- * Poll for track progress for the given interval (in miliseconds)
+ * Poll for track progress for the given interval (in milliseconds)
  * @param updateInterval - ms interval
  */
 export function useProgress(updateInterval: number) {

@@ -55,7 +55,7 @@ const loadOnce = async(): Promise<void> => {
     ])
       .then(async([nickRaw, avatarRaw]) => {
         const saved = sanitizeNick(nickRaw ?? '')
-        // 没读到 / 读脏了就停留在缺省名 EchoIsle
+        // 没读到 / 读脏了就停留在缺省名 Friend
         if (cachedNick == null) cachedNick = saved.length > 0 ? saved : NEW_UI_APP_NAME
         const storedUri = (avatarRaw ?? '').trim()
         if (storedUri.length > 0) {
@@ -81,7 +81,7 @@ const loadOnce = async(): Promise<void> => {
 }
 
 export interface NewUiNickName {
-  /** 当前昵称（未设置过回落品牌名 EchoIsle） */
+  /** 当前昵称（未设置过回落品牌名 Friend） */
   nickName: string
   /** 头像首字（有头像图时只当兜底） */
   initial: string

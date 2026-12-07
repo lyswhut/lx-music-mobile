@@ -1,13 +1,13 @@
 import { version } from '../../../package.json'
 
 /** 应用名（顶栏品牌 / 头像缺省字） */
-export const NEW_UI_APP_NAME = 'EchoIsle'
+export const NEW_UI_APP_NAME = 'Friend'
 
 /** 真实应用版本：唯一来源 package.json 的 version，别再手写第二份数字 */
 export const NEW_UI_APP_VERSION = version
 
-/** 头像缺省首字（昵称缺省为 EchoIsle，取 'E'） */
-export const NEW_UI_DEFAULT_AVATAR_TEXT = 'E'
+/** 头像缺省首字（昵称缺省为 Friend，取 'F'） */
+export const NEW_UI_DEFAULT_AVATAR_TEXT = 'F'
 
 /** 冷启动欢迎屏文案 */
 export const NEW_UI_WELCOME_TEXT = '你好，我的朋友'

@@ -3,7 +3,7 @@
  */
 
 /** 「换个快的」昵称候选 */
-export const NEW_UI_NICK_PICKS = ['EchoIsle', '深夜电台', '阿野', 'Loop', '听什么都能'] as const
+export const NEW_UI_NICK_PICKS = ['Friend', '深夜电台', '阿野', 'Loop', '听什么都能'] as const
 
 /** 头像可选的文件扩展名 */
 export const NEW_UI_AVATAR_EXTS = ['jpg', 'jpeg', 'png', 'webp'] as const
@@ -25,7 +25,7 @@ export const NEW_UI_SHEET_NAME = {
   errEmpty: '请先填写名称 · 单个汉字也可以',
   groupPicks: '换个快的',
   /** 底部说明：昵称与头像只落本机，换设备回落缺省 */
-  hint: '头像与昵称只保存在这台设备的存储里，不上传任何服务器 · 更换设备后回到默认头像与「EchoIsle」。',
+  hint: '头像与昵称只保存在这台设备的存储里，不上传任何服务器 · 更换设备后回到默认头像与「Friend」。',
   avatarSaved: '头像已换 · 与昵称一起只存在这台设备上',
   avatarResetDone: '头像已改回昵称首字',
   avatarResetSame: '现在用的就是昵称首字',

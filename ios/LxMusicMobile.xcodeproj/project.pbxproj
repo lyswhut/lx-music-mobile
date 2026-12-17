@@ -23,6 +23,7 @@
 		DA55FFB2ED0A165D48ED44C1 /* LXLocalMediaModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 90555BABD5BAD683194A228F /* LXLocalMediaModule.m */; };
 		A0591018FEBC3DFB012CEDFC /* LXUtilsModule.m in Sources */ = {isa = PBXBuildFile; fileRef = D0D012392439025E4DD8B205 /* LXUtilsModule.m */; };
 		405D997AF83741330B968F72 /* LXGlassViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 96EAE554A7955E7C3304CDDC /* LXGlassViewManager.m */; };
+		11F33974265C4E73853F5479 /* LXSwipeRowManager.m in Sources */ = {isa = PBXBuildFile; fileRef = EABA36B87DD34041AFC8C192 /* LXSwipeRowManager.m */; };
 		7ADA1E1F953038DD2D055D72 /* user-api-preload.js in Resources */ = {isa = PBXBuildFile; fileRef = 9AF2FC9701AB4A0AB858127B /* user-api-preload.js */; };
 		6D85F2D3FECC70DDC3303C30 /* icomoon.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 96220A6EB817F12B93161F3C /* icomoon.ttf */; };
 		0A7BA60F90E5E659A8B3DEE5 /* MaterialIcons.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C539310AFE35BF532FC5C75B /* MaterialIcons.ttf */; };
@@ -75,6 +76,7 @@
 		D0D012392439025E4DD8B205 /* LXUtilsModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LXUtilsModule.m; sourceTree = "<group>"; };
 		5E0B0CA69F90B26E287907E7 /* LXGlassViewManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LXGlassViewManager.h; sourceTree = "<group>"; };
 		96EAE554A7955E7C3304CDDC /* LXGlassViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LXGlassViewManager.m; sourceTree = "<group>"; };
+		EABA36B87DD34041AFC8C192 /* LXSwipeRowManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LXSwipeRowManager.m; sourceTree = "<group>"; };
 		9AF2FC9701AB4A0AB858127B /* user-api-preload.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = user-api-preload.js; sourceTree = "<group>"; };
 		96220A6EB817F12B93161F3C /* icomoon.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = icomoon.ttf; sourceTree = "<group>"; };
 		C539310AFE35BF532FC5C75B /* MaterialIcons.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = MaterialIcons.ttf; sourceTree = "<group>"; };
@@ -216,6 +218,7 @@
 			children = (
 				5E0B0CA69F90B26E287907E7 /* LXGlassViewManager.h */,
 				96EAE554A7955E7C3304CDDC /* LXGlassViewManager.m */,
+				EABA36B87DD34041AFC8C192 /* LXSwipeRowManager.m */,
 			);
 			name = Views;
 			path = LxMusicMobile/Views;
@@ -499,6 +502,7 @@
 				DA55FFB2ED0A165D48ED44C1 /* LXLocalMediaModule.m in Sources */,
 				A0591018FEBC3DFB012CEDFC /* LXUtilsModule.m in Sources */,
 				405D997AF83741330B968F72 /* LXGlassViewManager.m in Sources */,
+				11F33974265C4E73853F5479 /* LXSwipeRowManager.m in Sources */,
 				13B07FC11A68108700A75B9A /* main.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -19,7 +19,8 @@ import GlassTabs from './common/GlassTabs'
 import SpringPressable from './common/SpringPressable'
 import PlayerBar from './player/PlayerBar'
 
-export const dockWidth = { width: '83.5%', maxWidth: 480, alignSelf: 'center' } as const
+const ios = Platform.OS == 'ios'
+export const dockWidth = { width: ios ? '92%' : '83.5%', maxWidth: 480, alignSelf: 'center' } as const
 const DockInset = createContext(0)
 export const useDockInset = () => useContext(DockInset)
 
@@ -71,6 +72,7 @@ export default memo(({ children, searchPage, onNavigate }: Props) => {
   const shadow = theme.isDark ? styles.darkShadow : styles.lightShadow
   const { keyboardShown } = useKeyboard()
   const insets = useSafeAreaInsets()
+  const bottom = keyboardShown ? 0 : insets.bottom
   const landscape = useHorizontalMode()
   const { width, onLayout } = useLayout()
   const [height, setHeight] = useState(0)
@@ -221,7 +223,7 @@ export default memo(({ children, searchPage, onNavigate }: Props) => {
         </DockInset.Provider>
         <View
           pointerEvents="box-none"
-          style={[styles.overlay, { paddingBottom: keyboardShown ? 0 : insets.bottom }]}
+          style={[styles.overlay, { paddingBottom: ios ? Math.max(10, bottom) : bottom + 10 }]}
           onLayout={e => { setHeight(e.nativeEvent.layout.height) }}
         >
           <View pointerEvents="none" style={styles.shade}>
@@ -288,9 +290,9 @@ const styles = StyleSheet.create({
   pane: { flex: 1, overflow: 'hidden' },
   content: { flex: 1 },
   page: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
-  shade: { ...StyleSheet.absoluteFillObject, top: -32, opacity: 0.82 },
+  shade: { ...StyleSheet.absoluteFillObject, top: -32, opacity: ios ? 1 : 0.82 },
   overlay: { position: 'absolute', left: 0, bottom: 0, right: 0, zIndex: 4 },
-  dock: { ...dockWidth, paddingBottom: 10 },
+  dock: dockWidth,
   hidden: { display: 'none' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   slot: { flex: 1, height: 58 },

@@ -1,5 +1,5 @@
 import { createElement, memo, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Animated, PanResponder, Platform, StyleSheet, View, type ViewProps } from 'react-native'
+import { Animated, PanResponder, Platform, requireNativeComponent, StyleSheet, View, type ViewProps } from 'react-native'
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
@@ -20,8 +20,15 @@ interface Props {
   enabled?: boolean
 }
 
-// HorizontalRail already registers this Android host. Use its axis lock without a ScrollView per row.
-const rowHost = Platform.OS == 'android' ? 'LXHorizontalRail' : View
+interface RowProps extends ViewProps {
+  threshold?: number
+  onSwipeLeft?: () => void
+  onSwipeRight?: () => void
+}
+
+// iOS keeps the drag on the UI thread. Android uses the existing horizontal axis lock.
+const iosHost = Platform.OS == 'ios' ? requireNativeComponent<RowProps>('LXSwipeRow') : null
+const rowHost = iosHost ?? (Platform.OS == 'android' ? 'LXHorizontalRail' : View)
 const threshold = 64
 
 const ActiveRow = ({ children, onSwipeRight, onSwipeLeft, rightLabel, leftLabel, rightIcon, leftIcon, leftTone }: Props) => {
@@ -33,6 +40,7 @@ const ActiveRow = ({ children, onSwipeRight, onSwipeLeft, rightLabel, leftLabel,
   handlers.current = { onSwipeRight, onSwipeLeft }
 
   const pan = useMemo(() => {
+    if (iosHost) return
     let origin = 0
     let armed = 0
     const move = (x: number) => {
@@ -80,8 +88,9 @@ const ActiveRow = ({ children, onSwipeRight, onSwipeLeft, rightLabel, leftLabel,
   if (onSwipeRight) actions.push({ name: 'swipeRight', label: next })
   if (onSwipeLeft) actions.push({ name: 'swipeLeft', label: left })
 
-  return createElement<ViewProps>(rowHost, { style: styles.row, ...pan.panHandlers },
-    <Animated.View style={{ transform: [{ translateX: offset }] }}>
+  const gesture = pan ? pan.panHandlers : { threshold, onSwipeLeft, onSwipeRight }
+  return createElement<RowProps>(rowHost, { style: styles.row, ...gesture },
+    <Animated.View style={pan && { transform: [{ translateX: offset }] }}>
       {children}
       {onSwipeRight && (
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"

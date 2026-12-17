@@ -36,6 +36,9 @@
 - (UIBlurEffectStyle)materialStyle
 {
   BOOL dark = _dark || _onArtwork;
+  if ([_variant isEqualToString:@"dock"] || [_variant isEqualToString:@"bar"]) {
+    return dark ? UIBlurEffectStyleSystemMaterialDark : UIBlurEffectStyleSystemMaterialLight;
+  }
   BOOL ultraThin = _onArtwork || [_quality isEqualToString:@"standard"] || [_variant isEqualToString:@"lens"] ||
       [_variant isEqualToString:@"chip"] || [_variant isEqualToString:@"artwork"];
   if (ultraThin) {

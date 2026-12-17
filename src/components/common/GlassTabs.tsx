@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native'
+import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native'
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons'
 import { useReducedMotion } from '@/utils/hooks/useReducedMotion'
 import { haptic } from '@/utils/haptics'
@@ -254,7 +254,8 @@ export default function GlassTabs<T extends string>({ items, value, onChange, co
                 )}
                 <AnimatedText
                   numberOfLines={1}
-                  size={dock ? 11 : compact ? 13 : 14}
+                  size={dock ? (Platform.OS == 'ios' ? 12 : 11) : compact ? 13 : 14}
+                  adjustsFontSizeToFit={dock && Platform.OS == 'ios'}
                   color={color}
                   style={[styles.label, selected && styles.selectedLabel, fold?.label]}
                   maxFontSizeMultiplier={dock ? 1.2 : undefined}

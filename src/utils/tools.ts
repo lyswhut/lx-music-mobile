@@ -3,7 +3,7 @@ import { Platform, ToastAndroid, BackHandler, Linking, Dimensions, Alert, Appear
 import Clipboard from '@react-native-clipboard/clipboard'
 import { storageDataPrefix } from '@/config/constant'
 import { gzipFile, readFile, temporaryDirectoryPath, unGzipFile, unlink, writeFile } from '@/utils/fs'
-import { getSystemLocales, isIgnoringBatteryOptimization, isNotificationsEnabled, requestNotificationPermission, requestIgnoreBatteryOptimization, shareText } from '@/utils/nativeModules/utils'
+import { getSystemLocales, isIgnoringBatteryOptimization, isNotificationsEnabled, requestNotificationPermission, requestIgnoreBatteryOptimization, shareText, showNativeToast } from '@/utils/nativeModules/utils'
 import musicSdk from '@/utils/musicSdk'
 import { getData, removeData, saveData } from '@/plugins/storage'
 import BackgroundTimer from 'react-native-background-timer'
@@ -25,8 +25,10 @@ export const getDeviceLanguage = async() => {
 
 
 export const isAndroid = Platform.OS === 'android'
-// @ts-expect-error
-export const osVer = Platform.constants.Release as string
+export const isIOS = Platform.OS === 'ios'
+export const osVer = Platform.OS === 'android'
+  ? String((Platform.constants as { Release?: string }).Release ?? Platform.Version)
+  : String(Platform.Version)
 
 export const isActive = () => AppState.currentState == 'active'
 
@@ -56,7 +58,7 @@ export const TEMP_FILE_PATH = temporaryDirectoryPath + '/tempFile'
 //   // return windowSize
 // }
 
-export const checkStoragePermissions = async() => PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE)
+export const checkStoragePermissions = async() => isIOS || PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE)
 
 export const requestStoragePermission = async() => {
   const isGranted = await checkStoragePermissions()
@@ -105,6 +107,10 @@ export const requestStoragePermission = async() => {
  * @param position 位置
  */
 export const toast = (message: string, duration: 'long' | 'short' = 'short', position: 'top' | 'center' | 'bottom' = 'bottom') => {
+  if (isIOS) {
+    if (!showNativeToast(message, duration, position)) Alert.alert('', message)
+    return
+  }
   let _duration
   switch (duration) {
     case 'long':
@@ -147,7 +153,7 @@ export const assertApiSupport = (source: LX.Source): boolean => {
 // }
 
 export const exitApp = () => {
-  BackHandler.exitApp()
+  if (isAndroid) BackHandler.exitApp()
 }
 
 export const handleSaveFile = async(path: string, data: any) => {
@@ -244,8 +250,8 @@ export const clipboardWriteText = (str: string) => {
 export const checkNotificationPermission = async() => {
   const isHide = await getData(storageDataPrefix.notificationTipEnable)
   if (isHide != null) return
-  const enabled = await isNotificationsEnabled()
-  if (enabled) return
+  const enabled = await isNotificationsEnabled().catch(() => undefined)
+  if (enabled !== false) return
   return new Promise<void>((resolve) => {
     Alert.alert(
       global.i18n.t('notifications_check_title'),
@@ -255,14 +261,12 @@ export const checkNotificationPermission = async() => {
           text: global.i18n.t('never_show'),
           onPress: () => {
             void saveData(storageDataPrefix.notificationTipEnable, '1')
-            toast(global.i18n.t('disagree_tip'))
             resolve()
           },
         },
         {
           text: global.i18n.t('disagree'),
           onPress: () => {
-            toast(global.i18n.t('disagree_tip'))
             resolve()
           },
         },
@@ -270,8 +274,7 @@ export const checkNotificationPermission = async() => {
           text: global.i18n.t('agree_go'),
           onPress: () => {
             requestAnimationFrame(() => {
-              void requestNotificationPermission().then((result) => {
-                if (!result) toast(global.i18n.t('disagree_tip'))
+              void requestNotificationPermission().then(() => {
                 resolve()
               })
             })
@@ -284,6 +287,7 @@ export const checkNotificationPermission = async() => {
 
 
 export const checkIgnoringBatteryOptimization = async() => {
+  if (isIOS) return
   const isHide = await getData(storageDataPrefix.ignoringBatteryOptimizationTipEnable)
   if (isHide != null) return
   const enabled = await isIgnoringBatteryOptimization()
@@ -297,14 +301,12 @@ export const checkIgnoringBatteryOptimization = async() => {
           text: global.i18n.t('never_show'),
           onPress: () => {
             void saveData(storageDataPrefix.ignoringBatteryOptimizationTipEnable, '1')
-            toast(global.i18n.t('disagree_tip'))
             resolve()
           },
         },
         {
           text: global.i18n.t('disagree'),
           onPress: () => {
-            toast(global.i18n.t('disagree_tip'))
             resolve()
           },
         },
@@ -312,8 +314,7 @@ export const checkIgnoringBatteryOptimization = async() => {
           text: global.i18n.t('agree_to'),
           onPress: () => {
             requestAnimationFrame(() => {
-              void requestIgnoreBatteryOptimization().then((result) => {
-                if (!result) toast(global.i18n.t('disagree_tip'))
+              void requestIgnoreBatteryOptimization().then(() => {
                 resolve()
               })
             })
@@ -553,11 +554,11 @@ export const cheatTip = async() => {
   if (isRead) return
 
   return tipDialog({
-    title: '谨防被骗提示',
-    message: `1. 本项目无微信公众号之类的所谓「官方账号」，也未在小米、华为、vivo 等应用商店发布应用，商店内的「LX Music」「洛雪音乐」相关的应用全部属于假冒应用，谨防被骗！\n
-2. 本软件完全无广告且无引流（如需要加群、关注公众号之类才能使用或者升级）的行为，若你使用过程中遇到广告或者引流的信息，则表明你当前运行的软件是第三方修改版。\n
-3. 目前本项目的原始发布地址只有 GitHub，其他渠道均为第三方转载发布，可信度请自行鉴别。`,
-    btnText: '我知道了 (Close)',
+    title: `欢迎使用${global.i18n.t('app_name')}`,
+    message: `1. 「${global.i18n.t('app_name')}」是一款纯净无广告的音乐播放器，专注本地与在线听歌体验。\n
+2. 本软件不含任何广告、付费墙或引流推广，仅用于个人学习与音乐欣赏。\n
+3. 音乐创作不易，请尊重版权，支持正版音乐平台。`,
+    btnText: '开始体验',
     bgClose: true,
   }).then(() => {
     void saveData(storageDataPrefix.cheatTip, true)

@@ -38,7 +38,6 @@ export const migrateOldSetting = (setting: any): Partial<LX.AppSetting> => {
     setting['common.isAutoTheme'] = setting.isAutoTheme
     setting['common.langId'] = setting.langId
     setting['common.apiSource'] = setting.apiSource
-    setting['common.sourceNameType'] = setting.sourceNameType
     setting['common.shareType'] = setting.shareType
     setting['common.isAgreePact'] = setting.isAgreePact
     setting['sync.enable'] = setting.sync?.enable
@@ -55,6 +54,15 @@ export const migrateSetting = (setting: any): Partial<LX.AppSetting> => {
   if (setting.version == '2.0') setting.version = '2.1'
   if (setting.version == '2.1') {
     if (setting['player.isEnableAudioOffload']) setting['player.isEnableAudioOffload'] = false
+  }
+  if (!setting.version || compareVer(String(setting.version), '2.3') < 0) {
+    if (!setting['theme.accent'] || setting['theme.accent'] == 'crimson') setting['theme.accent'] = 'cover'
+    setting['player.loudnessNorm'] = true
+    setting['search.isShowHistorySearch'] = true
+    const hidden = Array.isArray(setting['home.hiddenSections']) ? [...setting['home.hiddenSections']] : []
+    if (!hidden.includes('continue')) hidden.push('continue')
+    setting['home.hiddenSections'] = hidden
+    setting.version = '2.3'
   }
   return setting
 }

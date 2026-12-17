@@ -217,7 +217,7 @@ export const listMusicOverwrite = async(listId: string, musicInfos: LX.Music.Mus
   return [listId]
 }
 
-export const listMusicAdd = async(id: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType): Promise<string[]> => {
+export const listMusicAdd = async(id: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType) => {
   const targetList = await getListMusics(id)
 
   const listSet = new Set<string>()
@@ -239,7 +239,7 @@ export const listMusicAdd = async(id: string, musicInfos: LX.Music.MusicInfo[], 
 
   setMusicList(id, targetList)
 
-  return [id]
+  return { changedIds: [id], added: musicInfos.length }
 }
 
 export const listMusicRemove = async(listId: string, ids: string[]): Promise<string[]> => {
@@ -258,7 +258,7 @@ export const listMusicRemove = async(listId: string, ids: string[]): Promise<str
 export const listMusicMove = async(fromId: string, toId: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType): Promise<string[]> => {
   return [
     ...await listMusicRemove(fromId, musicInfos.map(musicInfo => musicInfo.id)),
-    ...await listMusicAdd(toId, musicInfos, addMusicLocationType),
+    ...(await listMusicAdd(toId, musicInfos, addMusicLocationType)).changedIds,
   ]
 }
 

@@ -19,6 +19,9 @@ declare namespace LX {
 
 
     interface MusicInfoMetaBase {
+      composer?: string
+      genre?: string
+      category?: string
       songId: string | number // 歌曲ID，mg源为copyrightId，local为文件路径
       albumName: string // 歌曲专辑名称
       picUrl?: string | null // 歌曲图片链接

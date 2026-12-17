@@ -1,65 +1,79 @@
-import { memo } from 'react'
-import { FlatList, type FlatListProps } from 'react-native'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { Animated, Keyboard, ScrollView, StyleSheet, View } from 'react-native'
+import { useDockInset } from '@/components/BottomDock'
+import { useGlassColors } from '@/components/common/Glass'
+import { MOTION_SPRING } from '@/theme/motion'
+import { useReducedMotion } from '@/utils/hooks/useReducedMotion'
+import { useResponsive } from '@/utils/responsive'
+import { ShowSectionTitles } from '../components/Section'
+import { SettingDetail } from '../Main'
+import { type SettingTarget } from './sections'
+import Header from './Header'
+import NavList from './NavList'
 
-import Basic from '../settings/Basic'
-import Player from '../settings/Player'
-import LyricDesktop from '../settings/LyricDesktop'
-import Search from '../settings/Search'
-import List from '../settings/List'
-import Sync from '../settings/Sync'
-import Backup from '../settings/Backup'
-import Other from '../settings/Other'
-import Version from '../settings/Version'
-import About from '../settings/About'
-import { createStyle } from '@/utils/tools'
-import { SETTING_SCREENS, type SettingScreenIds } from '../Main'
+const firstTarget: SettingTarget = { id: 'basic' }
 
-type FlatListType = FlatListProps<SettingScreenIds>
-
-
-const styles = createStyle({
-  content: {
-    paddingLeft: 15,
-    paddingRight: 15,
-    paddingTop: 15,
-    paddingBottom: 15,
-    flex: 0,
-  },
-})
-
-const ListItem = memo(({
-  id,
-}: { id: SettingScreenIds }) => {
-  switch (id) {
-    case 'player': return <Player />
-    case 'lyric_desktop': return <LyricDesktop />
-    case 'search': return <Search />
-    case 'list': return <List />
-    case 'sync': return <Sync />
-    case 'backup': return <Backup />
-    case 'other': return <Other />
-    case 'version': return <Version />
-    case 'about': return <About />
-    case 'basic': return <Basic />
-  }
-}, () => true)
-
-export default () => {
-  const renderItem: FlatListType['renderItem'] = ({ item }) => <ListItem id={item} />
-  const getkey: FlatListType['keyExtractor'] = item => item
-
+const Detail = ({ target, onBack }: { target: SettingTarget, onBack?: () => void }) => {
+  const inset = useDockInset()
   return (
-    <FlatList
-      data={SETTING_SCREENS}
-      keyboardShouldPersistTaps={'always'}
-      renderItem={renderItem}
-      keyExtractor={getkey}
-      contentContainerStyle={styles.content}
-      maxToRenderPerBatch={2}
-      // updateCellsBatchingPeriod={80}
-      windowSize={2}
-      // removeClippedSubviews={true}
-      initialNumToRender={1}
-    />
+    <>
+      <Header target={target} onBack={onBack} />
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: inset + 24 }}>
+        <ShowSectionTitles.Provider value={target.id == 'sync'}>
+          <SettingDetail {...target} />
+        </ShowSectionTitles.Provider>
+      </ScrollView>
+    </>
   )
 }
+
+export default () => {
+  const { isTablet } = useResponsive()
+  const { hairline } = useGlassColors()
+  const reduced = useReducedMotion()
+  const motion = useRef(new Animated.Value(1)).current
+  const [selected, setSelected] = useState<SettingTarget>()
+  const target = isTablet ? selected ?? firstTarget : selected
+
+  useLayoutEffect(() => {
+    motion.setValue(1)
+  }, [isTablet, reduced, motion])
+
+  const navigate = useCallback((next?: SettingTarget) => {
+    setSelected(next)
+    if (reduced) return
+    motion.setValue(0)
+    Animated.spring(motion, { ...MOTION_SPRING.snappy, toValue: 1, overshootClamping: true }).start()
+  }, [motion, reduced])
+  const back = useCallback(() => {
+    Keyboard.dismiss()
+    navigate()
+  }, [navigate])
+
+  const transition = !reduced && {
+    opacity: motion.interpolate({ inputRange: [0, 1], outputRange: [isTablet ? 0.55 : 0.25, 1] }),
+    transform: [{ translateX: motion.interpolate({ inputRange: [0, 1], outputRange: [isTablet ? 10 : selected ? 44 : -28, 0] }) }],
+  }
+  return (
+    <Animated.View style={isTablet ? styles.split : [styles.page, transition]}>
+      <View style={isTablet ? [styles.sidebar, { borderRightColor: hairline }] : selected ? styles.hidden : styles.fill}>
+        <NavList split={isTablet} active={isTablet ? target : undefined} onSelect={navigate} />
+      </View>
+      {target && (
+        <Animated.View style={isTablet ? [styles.detail, transition] : styles.fill}>
+          <Detail key={target.panel ?? target.id} target={target} onBack={isTablet ? undefined : back} />
+        </Animated.View>
+      )}
+    </Animated.View>
+  )
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 16 },
+  split: { flex: 1, flexDirection: 'row' },
+  sidebar: { width: 310, paddingHorizontal: 16, paddingTop: 6, borderRightWidth: StyleSheet.hairlineWidth },
+  detail: { flex: 1, paddingHorizontal: 24 },
+  fill: { flex: 1 },
+  hidden: { display: 'none' },
+})

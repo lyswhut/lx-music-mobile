@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 import List, { type ListType, type ListProps } from './List'
-import ListMenu, { type ListMenuType, type Position } from './ListMenu'
+import ListMenu, { type ListMenuType } from './ListMenu'
 import { type BoardItem } from '@/store/leaderboard/state'
 
 
@@ -24,12 +24,12 @@ export default forwardRef<BoardsListType, BoardsListProps>(({ onBoundChange, onP
     },
   }), [])
 
-  const handleShowMenu: ListProps['onShowMenu'] = ({ listId, name, index }, position: Position) => {
+  const handleShowMenu: ListProps['onShowMenu'] = ({ listId, name, index }) => {
     listMenuRef.current?.show({
       listId,
       index,
       name,
-    }, position)
+    })
   }
 
   return (

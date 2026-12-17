@@ -1,12 +1,30 @@
+import { NativeModules, Platform } from 'react-native'
 import TrackPlayer, { Capability, Event, RepeatMode, State } from 'react-native-track-player'
 import BackgroundTimer from 'react-native-background-timer'
-import { playMusic as handlePlayMusic } from './playList'
+import { notificationIcon } from '@/config'
+import { LIST_IDS } from '@/config/constant'
+import playerState from '@/store/player/state'
+import settingState from '@/store/setting/state'
+import { getListMusics } from '@/utils/listManage'
+import type { playMusic as handlePlayMusic } from './playList'
 import { existsFile, moveFile, privateStorageDirectoryPath, temporaryDirectoryPath } from '@/utils/fs'
 import { toast } from '@/utils/tools'
 // import { PlayerMusicInfo } from '@/store/modules/player/playInfo'
 
 
-export { useBufferProgress } from './hook'
+// TrackPlayer 的通知栏和锁屏只支持标准按钮。systemSync 通过此接口把收藏和模式
+// 同步到 YuyinMediaBrowserService 的 MediaSession，由支持自定义操作的客户端展示。
+export { updateNotificationActions } from '@/utils/nativeModules/systemEntry'
+
+export const getNotificationActionMetadata = async() => {
+  const favorites = await getListMusics(LIST_IDS.LOVE)
+  const { musicInfo } = playerState.playMusicInfo
+  const song = musicInfo && 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo
+  return {
+    isFavorite: song != null && favorites.some(item => item.id == song.id),
+    playMode: settingState.setting['player.togglePlayMethod'],
+  }
+}
 
 const emptyIdRxp = /\/\/default$/
 const tempIdRxp = /\/\/default$|\/\/default\/\/restorePlay$/
@@ -106,17 +124,11 @@ export const isTempId = (trackId = global.lx.playerTrackId) => !trackId || tempI
 //   },
 // }
 
-const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, url: string, time: number) => void, delay = 800) => {
+export const createSetResource = (fn: typeof handlePlayMusic, delay = 800) => {
   let delayTimer: number | null = null
   let isDelayRun = false
   let timer: number | null = null
-  let _musicInfo: LX.Player.PlayMusic | null = null
-  let _url = ''
-  let _time = 0
-  return (musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
-    _musicInfo = musicInfo
-    _url = url
-    _time = time
+  return (...args: Parameters<typeof handlePlayMusic>) => {
     if (timer) {
       BackgroundTimer.clearTimeout(timer)
       timer = null
@@ -128,35 +140,31 @@ const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, url: string, time: numb
       }
       timer = BackgroundTimer.setTimeout(() => {
         timer = null
-        let musicInfo = _musicInfo
-        let url = _url
-        let time = _time
-        _musicInfo = null
-        _url = ''
-        _time = 0
         isDelayRun = false
-        fn(musicInfo!, url, time)
+        fn(...args)
       }, delay)
     } else {
       isDelayRun = true
-      fn(musicInfo, url, time)
+      fn(...args)
       delayTimer = BackgroundTimer.setTimeout(() => {
         delayTimer = null
         isDelayRun = false
       }, 500)
     }
   }
-})((musicInfo, url, time) => {
-  handlePlayMusic(musicInfo, url, time)
-})
-
-export const setResource = (musicInfo: LX.Player.PlayMusic, url: string, duration?: number) => {
-  playMusic(musicInfo, url, duration ?? 0)
 }
 
+// iOS 原生接口已经返回秒，TrackPlayer 的 JS 包装会统一除以 1000。
+const timeSource: Pick<typeof TrackPlayer, 'getPosition' | 'getDuration' | 'getBufferedPosition'> =
+  Platform.OS == 'ios' ? NativeModules.TrackPlayerModule : TrackPlayer
+export const getPosition = async() => timeSource.getPosition()
+export const getDuration = async() => timeSource.getDuration()
+export const getBufferedPosition = async() => timeSource.getBufferedPosition()
+
+// Swift 按传入顺序逐项删除，先删前面的轨道会改变后面的索引。
+export const removeTracks = async(indexes: number[]) => TrackPlayer.remove(Platform.OS == 'ios' ? [...indexes].sort((a, b) => b - a) : indexes)
+
 export const setPlay = async() => TrackPlayer.play()
-export const getPosition = async() => TrackPlayer.getPosition()
-export const getDuration = async() => TrackPlayer.getDuration()
 export const setStop = async() => {
   await TrackPlayer.stop()
   if (!isEmpty()) await TrackPlayer.skipToNext()
@@ -175,16 +183,21 @@ export interface NowPlayingTitles {
   lyric?: string
 }
 export const updateNowPlayingTitles = async(titles: NowPlayingTitles) => {
+  if (Platform.OS == 'ios') return
   // console.log('set playing titles', titles)
   return TrackPlayer.updateNowPlayingTitles(titles)
 }
 
 export const resetPlay = async() => Promise.all([setPause(), setCurrentTime(0)])
 
-export const isCached = async(url: string) => TrackPlayer.isCached(url)
-export const getCacheSize = async() => TrackPlayer.getCacheSize()
-export const clearCache = async() => TrackPlayer.clearCache()
+export const isCached = async(url: string) => Platform.OS == 'ios' ? false : TrackPlayer.isCached(url)
+export const getCacheSize = async() => Platform.OS == 'ios' ? 0 : TrackPlayer.getCacheSize()
+export const clearCache = async() => {
+  if (Platform.OS == 'ios') return
+  return TrackPlayer.clearCache()
+}
 export const migratePlayerCache = async() => {
+  if (Platform.OS == 'ios') return
   const newCachePath = privateStorageDirectoryPath + '/TrackPlayer'
   if (await existsFile(newCachePath)) return
   const oldCachePath = temporaryDirectoryPath + '/TrackPlayer'
@@ -206,8 +219,28 @@ export const destroy = async() => {
 
 type PlayStatus = 'None' | 'Ready' | 'Playing' | 'Paused' | 'Stopped' | 'Buffering' | 'Connecting'
 
+const playbackStates: Record<string, State> = {
+  none: State.None,
+  idle: State.None,
+  ready: State.Ready,
+  playing: State.Playing,
+  paused: State.Paused,
+  stopped: State.Stopped,
+  buffering: State.Buffering,
+  loading: State.Buffering,
+  connecting: State.Connecting,
+}
+const normalizePlaybackState = (event: unknown): State => {
+  const state = typeof event == 'object' && event != null && 'state' in event ? event.state : event
+  if (typeof state == 'number') return state
+  return typeof state == 'string' ? playbackStates[state] ?? State.None : State.None
+}
+export const getPlaybackState = async() => normalizePlaybackState(await TrackPlayer.getState())
+export const onPlaybackState = (listener: (state: State) => void) =>
+  TrackPlayer.addEventListener(Event.PlaybackState, event => { listener(normalizePlaybackState(event)) })
+
 export const onStateChange = async(listener: (state: PlayStatus) => void) => {
-  const sub = TrackPlayer.addEventListener(Event.PlaybackState, state => {
+  const sub = onPlaybackState(state => {
     let _state: PlayStatus
     switch (state) {
       case State.Ready:
@@ -286,9 +319,9 @@ export const updateOptions = async(options = {
   // stopIcon: require('./stop-icon.png'),
   // previousIcon: require('./previous-icon.png'),
   // nextIcon: require('./next-icon.png'),
-  // icon: notificationIcon, // The notification icon
+  icon: notificationIcon,
 }) => {
-  return TrackPlayer.updateOptions(options)
+  return TrackPlayer.updateOptions(Platform.OS == 'ios' ? { capabilities: options.capabilities } : options)
 }
 
 // export const setMaxCache = async size => {
@@ -315,5 +348,3 @@ export const updateOptions = async(options = {
 // export {
 //   useProgress,
 // }
-
-export { updateMetaData, initTrackInfo } from './playList'

@@ -19,6 +19,7 @@ import {
 } from '@/utils/listManage'
 import { LIST_IDS } from '@/config/constant'
 import { setActiveList, setUserList } from '@/core/list'
+import { removePlaylistCovers } from '@/core/playlistCover'
 import listState from '@/store/list/state'
 
 const updateUserList = async(userLists: LX.List.UserListInfo[]) => {
@@ -29,7 +30,7 @@ const updateUserList = async(userLists: LX.List.UserListInfo[]) => {
 const checkListExist = (changedIds: string[]) => {
   const index = changedIds.indexOf(listState.activeListId)
   if (index < 0 || listState.allList.some(l => l.id == listState.activeListId)) return
-  setActiveList(LIST_IDS.DEFAULT)
+  setActiveList(LIST_IDS.LOVE)
 }
 
 export const checkUpdateList = async(changedIds: string[]) => {
@@ -118,6 +119,7 @@ export class ListEvent extends Event {
     const changedIds = userListsRemove(ids)
     await updateUserList(userLists)
     await removeListMusics(ids)
+    await removePlaylistCovers(ids)
     this.emit('list_remove', ids, isRemote)
     global.app_event.myListMusicUpdate(changedIds)
 
@@ -167,9 +169,10 @@ export class ListEvent extends Event {
    * @param isRemote 是否属于远程操作
    */
   async list_music_add(listId: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType, isRemote: boolean = false) {
-    const changedIds = await listMusicAdd(listId, musicInfos, addMusicLocationType)
+    const { changedIds, added } = await listMusicAdd(listId, musicInfos, addMusicLocationType)
     await checkUpdateList(changedIds)
     this.emit('list_music_add', listId, musicInfos, addMusicLocationType, isRemote)
+    return added
   }
 
   /**
@@ -237,7 +240,9 @@ export class ListEvent extends Event {
 }
 
 
-type EventMethods = Omit<EventType, keyof Event>
+type EventMethods = {
+  [K in keyof Omit<ListEvent, keyof Event>]: (...args: Parameters<ListEvent[K]>) => Promise<void>
+}
 
 
 declare class EventType extends ListEvent {

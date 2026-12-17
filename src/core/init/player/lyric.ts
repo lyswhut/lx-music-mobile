@@ -4,6 +4,7 @@ import { onDesktopLyricPositionChange, showDesktopLyric, onLyricLinePlay, showRe
 import playerState from '@/store/player/state'
 import { updateNowPlayingTitles } from '@/plugins/player/utils'
 import { setLastLyric } from '@/core/player/playInfo'
+import { setEnabled as setStatusBarLyricEnabled } from '@/utils/nativeModules/statusBarLyric'
 
 const updateRemoteLyric = async(lrc?: string) => {
   setLastLyric(lrc)
@@ -30,6 +31,8 @@ export default async(setting: LX.AppSetting) => {
     toggleRoma(setting['player.isShowLyricRoma']),
   ])
 
+  // 自动播放可能早于首页的系统同步。逐行推送由 JS 歌词解析器负责。
+  if (setting['lyric.displayMode'] == 'statusbar') setStatusBarLyricEnabled(true)
   if (setting['desktopLyric.enable']) {
     showDesktopLyric().catch(() => {
       updateSetting({ 'desktopLyric.enable': false })

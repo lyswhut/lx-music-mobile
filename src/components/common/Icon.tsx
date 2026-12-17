@@ -4,6 +4,7 @@ import { scaleSizeW } from '@/utils/pixelRatio'
 import { memo, type ComponentProps } from 'react'
 import { useTextShadow, useTheme } from '@/store/theme/hook'
 import { StyleSheet, type StyleProp, type TextStyle } from 'react-native'
+import AppIcon, { isAppIconName } from './AppIcon'
 
 // import IconAntDesign from 'react-native-vector-icons/AntDesign'
 // import IconEntypo from 'react-native-vector-icons/Entypo'
@@ -31,9 +32,10 @@ type IconType = ReturnType<typeof createIconSetFromIcoMoon>
 interface IconProps extends Omit<ComponentProps<IconType>, 'style'> {
   style?: StyleProp<TextStyle>
   rawSize?: number
+  filled?: boolean
 }
 
-export const Icon = memo(({ size = 15, rawSize, color, style, ...props }: IconProps) => {
+export const Icon = memo(({ name, filled, size = 15, rawSize, color, style, ...props }: IconProps) => {
   const theme = useTheme()
   const textShadow = useTextShadow()
   const newStyle = textShadow ? StyleSheet.compose({
@@ -41,15 +43,12 @@ export const Icon = memo(({ size = 15, rawSize, color, style, ...props }: IconPr
     textShadowOffset: { width: 0.2, height: 0.2 },
     textShadowRadius: 2,
   }, style) : style
-  return (
-    <IcoMoon
-      size={rawSize ?? scaleSizeW(size)}
-      color={color ?? theme['c-font']}
-      // @ts-expect-error
-      style={newStyle}
-      {...props}
-    />
-  )
+  const iconSize = rawSize ?? scaleSizeW(size)
+  // Existing IcoMoon names keep their original artwork unless a variant is requested.
+  if (isAppIconName(name) && (filled != null || !IcoMoon.hasIcon(name))) {
+    return <AppIcon {...props} name={name} filled={filled} size={iconSize} color={color} style={newStyle} />
+  }
+  return <IcoMoon {...props} name={name} size={iconSize} color={color ?? theme['c-font']} style={newStyle as ComponentProps<IconType>['style']} />
 })
 
 

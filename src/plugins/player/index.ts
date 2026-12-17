@@ -1,5 +1,7 @@
-import TrackPlayer from 'react-native-track-player'
-import { updateOptions, setVolume, setPlaybackRate, migratePlayerCache } from './utils'
+import { Platform } from 'react-native'
+import TrackPlayer, { IOSCategory, IOSCategoryMode, IOSCategoryOptions } from 'react-native-track-player'
+import { createSetResource, updateOptions, setVolume, setPlaybackRate, migratePlayerCache } from './utils'
+import { playMusic } from './playList'
 
 // const listenEvent = () => {
 //   TrackPlayer.addEventListener('playback-error', err => {
@@ -28,11 +30,17 @@ const initial = async({ volume, playRate, cacheSize, isHandleAudioFocus, isEnabl
   console.log('Cache Size', cacheSize * 1024)
   await migratePlayerCache()
   await TrackPlayer.setupPlayer({
-    maxCacheSize: cacheSize * 1024,
-    maxBuffer: 1000,
+    ...(Platform.OS == 'ios' ? {
+      iosCategory: IOSCategory.Playback,
+      iosCategoryMode: IOSCategoryMode.Default,
+      iosCategoryOptions: [IOSCategoryOptions.AllowBluetooth, IOSCategoryOptions.AllowBluetoothA2DP, IOSCategoryOptions.AllowAirPlay],
+    } : {
+      maxCacheSize: cacheSize * 1024,
+      maxBuffer: 1000,
+      handleAudioFocus: isHandleAudioFocus,
+      audioOffload: isEnableAudioOffload,
+    }),
     waitForBuffer: true,
-    handleAudioFocus: isHandleAudioFocus,
-    audioOffload: isEnableAudioOffload,
     autoUpdateMetadata: false,
   })
   global.lx.playerStatus.isInitialized = true
@@ -54,8 +62,10 @@ export {
   setPlaybackRate,
 }
 
+export const setResource = createSetResource(playMusic)
+export { useBufferProgress } from './hook'
+export { updateMetaData, initTrackInfo } from './playList'
 export {
-  setResource,
   setPause,
   setPlay,
   setCurrentTime,
@@ -63,9 +73,7 @@ export {
   setStop,
   resetPlay,
   getPosition,
-  updateMetaData,
+  getBufferedPosition,
   onStateChange,
   isEmpty,
-  useBufferProgress,
-  initTrackInfo,
 } from './utils'

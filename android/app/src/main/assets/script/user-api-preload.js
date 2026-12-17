@@ -150,14 +150,7 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
     request: null,
   }
   const allSources = ['kw', 'kg', 'tx', 'wy', 'mg', 'local']
-  const supportQualitys = {
-    kw: ['128k', '320k', 'flac', 'flac24bit'],
-    kg: ['128k', '320k', 'flac', 'flac24bit'],
-    tx: ['128k', '320k', 'flac', 'flac24bit'],
-    wy: ['128k', '320k', 'flac', 'flac24bit'],
-    mg: ['128k', '320k', 'flac', 'flac24bit'],
-    local: [],
-  }
+  const supportQualitys = ['128k', '320k', 'flac', 'flac24bit', 'hires', 'atmos', 'master']
   const supportActions = {
     kw: ['musicUrl'],
     kg: ['musicUrl'],
@@ -319,7 +312,7 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
       for (const source of allSources) {
         const userSource = info.sources[source]
         if (!userSource || userSource.type !== 'music') continue
-        const qualitys = supportQualitys[source]
+        const qualitys = source === 'local' ? [] : supportQualitys
         const actions = supportActions[source]
         sourceInfo.sources[source] = {
           type: 'music',

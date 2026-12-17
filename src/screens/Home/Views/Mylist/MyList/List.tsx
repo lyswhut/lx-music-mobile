@@ -1,190 +1,85 @@
 import { memo, useEffect, useRef } from 'react'
-import { View, TouchableOpacity, FlatList, type NativeScrollEvent, type NativeSyntheticEvent, type FlatListProps } from 'react-native'
-
-import { Icon } from '@/components/common/Icon'
-
-import { useTheme } from '@/store/theme/hook'
-import { useActiveListId, useListFetching, useMyList } from '@/store/list/hook'
-import { createStyle } from '@/utils/tools'
-import { LIST_SCROLL_POSITION_KEY } from '@/config/constant'
-import { getListPosition, saveListPosition } from '@/utils/data'
-import { setActiveList } from '@/core/list'
-import Text from '@/components/common/Text'
-import { type Position } from './ListMenu'
-import { scaleSizeH } from '@/utils/pixelRatio'
+import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native'
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons'
+import Image from '@/components/common/Image'
 import Loading from '@/components/common/Loading'
+import Text from '@/components/common/Text'
+import { LIST_SCROLL_POSITION_KEY } from '@/config/constant'
+import { setActiveList } from '@/core/list'
+import { useI18n } from '@/lang'
+import { useActiveListId, useListFetching, useMusicList, useMyList } from '@/store/list/hook'
+import { useTheme } from '@/store/theme/hook'
+import { usePlaylistCover } from '@/core/playlistCover'
+import { getListPosition, saveListPosition } from '@/utils/data'
+import { scaleSizeH } from '@/utils/pixelRatio'
+import type { ListMenuType } from './ListMenu'
 
-type FlatListType = FlatListProps<LX.List.MyListInfo>
+const ITEM_HEIGHT = Math.max(68, scaleSizeH(68))
 
-const ITEM_HEIGHT = scaleSizeH(40)
-
-const ListItem = memo(({ item, index, activeId, onPress, onShowMenu }: {
-  onPress: (item: LX.List.MyListInfo) => void
-  index: number
-  activeId: string
+const ListItem = memo(({ item, index, active, onShowMenu }: {
   item: LX.List.MyListInfo
-  onShowMenu: (item: LX.List.MyListInfo, index: number, position: { x: number, y: number, w: number, h: number }) => void
+  index: number
+  active: boolean
+  onShowMenu: ListMenuType['show']
 }) => {
   const theme = useTheme()
-  const moreButtonRef = useRef<TouchableOpacity>(null)
+  const t = useI18n()
   const fetching = useListFetching(item.id)
-
-  const active = activeId == item.id
-
-  const handleShowMenu = () => {
-    if (moreButtonRef.current?.measure) {
-      moreButtonRef.current.measure((fx, fy, width, height, px, py) => {
-        // console.log(fx, fy, width, height, px, py)
-        onShowMenu(item, index, { x: Math.ceil(px), y: Math.ceil(py), w: Math.ceil(width), h: Math.ceil(height) })
-      })
-    }
-  }
-
-  const handlePress = () => {
-    onPress(item)
-  }
+  const tracks = useMusicList(item.id)
+  const { art } = usePlaylistCover(item.id, tracks[0])
 
   return (
-    <View style={{ ...styles.listItem, height: ITEM_HEIGHT }}>
-      {
-        active
-          ? <Icon style={styles.listActiveIcon} name="chevron-right" size={12} color={theme['c-primary-font']} />
-          : null
-      }
-      { fetching ? <Loading color={active ? theme['c-primary-font'] : theme['c-font']} style={styles.loading} /> : null }
-      <TouchableOpacity style={styles.listName} onPress={handlePress}>
-        <Text numberOfLines={1} color={active ? theme['c-primary-font'] : theme['c-font']}>{item.name}</Text>
+    <View style={[styles.row, active && { backgroundColor: theme['c-primary-alpha-900'] }]}>
+      <TouchableOpacity style={styles.select} accessibilityRole="button" accessibilityState={{ selected: active }}
+        onPress={() => {
+          setActiveList(item.id)
+          global.app_event.changeLoveListVisible(false)
+        }}>
+        <Image url={art} style={styles.cover} />
+        <View style={styles.text}>
+          <Text numberOfLines={1} size={16.5} color={active ? theme['c-primary'] : theme['c-font']}>{item.name}</Text>
+          <Text numberOfLines={1} size={13.5} color={theme['c-650']}>{t('library_count', { n: tracks.length })}</Text>
+        </View>
+        {fetching
+          ? <Loading color={theme['c-primary']} />
+          : active && <MaterialIcons name="check" size={21} color={theme['c-primary']} />}
       </TouchableOpacity>
-      <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.listMoreBtn}>
-        <Icon name="dots-vertical" color={theme['c-350']} size={12} />
+      <TouchableOpacity style={styles.more} accessibilityRole="button" accessibilityLabel={t('list_selection_more')}
+        onPress={() => { onShowMenu({ listInfo: item, index }) }}>
+        <MaterialIcons name="more-horiz" size={23} color={theme['c-font']} />
       </TouchableOpacity>
     </View>
   )
-}, (prevProps, nextProps) => {
-  return !!(prevProps.item === nextProps.item &&
-    prevProps.index === nextProps.index &&
-    prevProps.item.name == nextProps.item.name &&
-    prevProps.activeId != nextProps.item.id &&
-    nextProps.activeId != nextProps.item.id
-  )
 })
 
-
-export default ({ onShowMenu }: {
-  onShowMenu: (info: { listInfo: LX.List.MyListInfo, index: number }, position: Position) => void
-}) => {
-  const flatListRef = useRef<FlatList>(null)
-  const allList = useMyList()
-  const activeListId = useActiveListId()
-
-  const handleToggleList = (item: LX.List.MyListInfo) => {
-    // setVisiblePanel(false)
-    global.app_event.changeLoveListVisible(false)
-    requestAnimationFrame(() => {
-      setActiveList(item.id)
-    })
-  }
-
-
-  const handleScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-    void saveListPosition(LIST_SCROLL_POSITION_KEY, nativeEvent.contentOffset.y)
-  }
-
-  const showMenu = (listInfo: LX.List.MyListInfo, index: number, position: Position) => {
-    onShowMenu({ listInfo, index }, position)
-  }
-
+export default ({ onShowMenu }: { onShowMenu: ListMenuType['show'] }) => {
+  const list = useRef<FlatList<LX.List.MyListInfo>>(null)
+  const playlists = useMyList()
+  const activeId = useActiveListId()
   useEffect(() => {
-    void getListPosition(LIST_SCROLL_POSITION_KEY).then((offset) => {
-      flatListRef.current?.scrollToOffset({ offset, animated: false })
+    void getListPosition(LIST_SCROLL_POSITION_KEY).then(offset => {
+      list.current?.scrollToOffset({ offset, animated: false })
     })
   }, [])
 
-  const renderItem: FlatListType['renderItem'] = ({ item, index }) => (
-    <ListItem
-      key={item.id}
-      item={item}
-      index={index}
-      activeId={activeListId}
-      onPress={handleToggleList}
-      onShowMenu={showMenu}
-    />
-  )
-  const getkey: FlatListType['keyExtractor'] = item => item.id
-  const getItemLayout: FlatListType['getItemLayout'] = (data, index) => {
-    return { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
-  }
-
   return (
     <FlatList
-      ref={flatListRef}
-      onScroll={handleScroll}
-      style={styles.container}
-      data={allList}
-      maxToRenderPerBatch={9}
-      // updateCellsBatchingPeriod={80}
-      windowSize={9}
-      removeClippedSubviews={true}
-      initialNumToRender={18}
-      renderItem={renderItem}
-      keyExtractor={getkey}
-      // extraData={activeIndex}
-      getItemLayout={getItemLayout}
+      ref={list}
+      contentContainerStyle={styles.list}
+      onScroll={({ nativeEvent }) => { void saveListPosition(LIST_SCROLL_POSITION_KEY, nativeEvent.contentOffset.y) }}
+      data={playlists}
+      keyExtractor={item => item.id}
+      getItemLayout={(_, index) => ({ length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index })}
+      renderItem={({ item, index }) => <ListItem item={item} index={index} active={activeId == item.id} onShowMenu={onShowMenu} />}
     />
   )
 }
 
-
-const styles = createStyle({
-  container: {
-    flexShrink: 1,
-    flexGrow: 0,
-  },
-  // listContainer: {
-  //   // borderBottomWidth: BorderWidths.normal2,
-  // },
-
-  listItem: {
-    height: 'auto',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingRight: 5,
-    paddingLeft: 5,
-    // borderBottomWidth: BorderWidths.normal,
-  },
-  listActiveIcon: {
-    // width: 18,
-    marginLeft: 3,
-    // paddingRight: 5,
-    textAlign: 'center',
-  },
-  loading: {
-    marginLeft: 5,
-  },
-  listName: {
-    height: '100%',
-    // height: 46,
-    // paddingTop: 12,
-    // paddingBottom: 12,
-    justifyContent: 'center',
-    flexGrow: 1,
-    flexShrink: 1,
-    paddingLeft: 5,
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-  },
-  // listNameText: {
-  //   // height: 46,
-  //   fontSize: 14,
-  // },
-  listMoreBtn: {
-    height: '100%',
-    width: 36,
-    // height: 46,
-    // paddingTop: 12,
-    // paddingBottom: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-  },
+const styles = StyleSheet.create({
+  list: { paddingHorizontal: 10, paddingBottom: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', height: ITEM_HEIGHT, borderRadius: 16, paddingLeft: 10 },
+  select: { flex: 1, height: '100%', alignItems: 'center', flexDirection: 'row', gap: 12 },
+  text: { flex: 1, gap: 2 },
+  cover: { width: 46, height: 46, borderRadius: 8 },
+  more: { width: 46, height: 48, alignItems: 'center', justifyContent: 'center' },
 })
-

@@ -3,19 +3,21 @@ import { ScrollView, View } from 'react-native'
 import NavList from './NavList'
 import Main, { type MainType } from '../Main'
 import { createStyle } from '@/utils/tools'
-import { BorderWidths } from '@/theme'
 import { useTheme } from '@/store/theme/hook'
 
 const styles = createStyle({
   container: {
     flex: 1,
     flexDirection: 'row',
-    borderTopWidth: BorderWidths.normal,
   },
   nav: {
-    height: '100%',
-    width: '22%',
-    borderRightWidth: BorderWidths.normal,
+    width: '23%',
+    minWidth: 130,
+    maxWidth: 220,
+    borderRadius: 24,
+    margin: 6,
+    padding: 6,
+    overflow: 'hidden',
   },
   main: {
     paddingLeft: 15,
@@ -31,8 +33,8 @@ export default () => {
   const mainRef = useRef<MainType>(null)
 
   return (
-    <View style={{ ...styles.container, borderTopColor: theme['c-border-background'] }}>
-      <View style={{ ...styles.nav, borderRightColor: theme['c-border-background'] }}>
+    <View style={styles.container}>
+      <View style={[styles.nav, { backgroundColor: theme.isDark ? '#ffffff0f' : '#76768010' }]}>
         <NavList onChangeId={(id) => mainRef.current?.setActiveId(id)} />
       </View>
       <ScrollView keyboardShouldPersistTaps={'always'}>

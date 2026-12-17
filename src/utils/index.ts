@@ -31,6 +31,10 @@ export const toNewMusicInfo = (oldMusicInfo: any): LX.Music.MusicInfo => {
     albumName: oldMusicInfo.albumName, // 歌曲专辑名称
     picUrl: oldMusicInfo.img, // 歌曲图片链接
   }
+  for (const key of ['composer', 'genre', 'category']) {
+    const value = oldMusicInfo[key]
+    if (typeof value == 'string' && value.trim()) meta[key] = value.trim()
+  }
   const newInfo = {
     id: `${oldMusicInfo.source as string}_${oldMusicInfo.songmid as string}`,
     name: oldMusicInfo.name,
@@ -87,6 +91,9 @@ export const toOldMusicInfo = (minfo: LX.Music.MusicInfo): any => {
     songmid: minfo.meta.songId,
     interval: minfo.interval,
     albumName: minfo.meta.albumName,
+    composer: minfo.meta.composer,
+    genre: minfo.meta.genre,
+    category: minfo.meta.category,
     img: minfo.meta.picUrl ?? '',
     typeUrl: {},
   }

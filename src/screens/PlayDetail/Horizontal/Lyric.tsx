@@ -28,7 +28,7 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
   const lrcFontSize = useSettingValue('playDetail.horizontal.style.lrcFontSize')
   const textAlign = useSettingValue('playDetail.style.align')
   const size = lrcFontSize / 10
-  const lineHeight = setSpText(size) * 1.3
+  const lineHeight = setSpText(size) * 1.44
 
   const colors = useMemo(() => {
     const active = activeLine == lineNum
@@ -307,6 +307,8 @@ const styles = createStyle({
     // opacity: 0,
   },
   lineText: {
+    fontFamily: 'sans-serif-medium',
+    letterSpacing: 0.45,
     textAlign: 'center',
     // fontSize: 16,
     // lineHeight: 20,

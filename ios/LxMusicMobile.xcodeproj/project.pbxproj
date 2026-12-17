@@ -14,6 +14,19 @@
 		13B07FC11A68108700A75B9A /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 13B07FB71A68108700A75B9A /* main.m */; };
 		7699B88040F8A987B510C191 /* libPods-LxMusicMobile-LxMusicMobileTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 19F6CBCC0A4E27FBF8BF4A61 /* libPods-LxMusicMobile-LxMusicMobileTests.a */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		56E415C5FA1B9696EC4B2E86 /* LXCryptoModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B14AC001D2B9E32AF9399071 /* LXCryptoModule.m */; };
+		035D1406634C5C9CBFE38A65 /* LXCacheModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 94569A2904C2B4009FB03D5D /* LXCacheModule.m */; };
+		C2348A938B058173BBB23E17 /* LXUserApiModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 17DADD3C3AF90747048E491A /* LXUserApiModule.m */; };
+		42BF909CDCB163488B0D62B6 /* LXAudioDeviceModule.m in Sources */ = {isa = PBXBuildFile; fileRef = E82890297A1BF486F2A25228 /* LXAudioDeviceModule.m */; };
+		9184329EE6B93BFCE1EE78E7 /* LXAudioFxModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 8568A179CE9A992EE1CEEAEA /* LXAudioFxModule.m */; };
+		67BEB810EE5455256C2E87AA /* LXFileSystemModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 67CD97C946C2C333075D460B /* LXFileSystemModule.m */; };
+		DA55FFB2ED0A165D48ED44C1 /* LXLocalMediaModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 90555BABD5BAD683194A228F /* LXLocalMediaModule.m */; };
+		A0591018FEBC3DFB012CEDFC /* LXUtilsModule.m in Sources */ = {isa = PBXBuildFile; fileRef = D0D012392439025E4DD8B205 /* LXUtilsModule.m */; };
+		405D997AF83741330B968F72 /* LXGlassViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 96EAE554A7955E7C3304CDDC /* LXGlassViewManager.m */; };
+		7ADA1E1F953038DD2D055D72 /* user-api-preload.js in Resources */ = {isa = PBXBuildFile; fileRef = 9AF2FC9701AB4A0AB858127B /* user-api-preload.js */; };
+		6D85F2D3FECC70DDC3303C30 /* icomoon.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 96220A6EB817F12B93161F3C /* icomoon.ttf */; };
+		0A7BA60F90E5E659A8B3DEE5 /* MaterialIcons.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C539310AFE35BF532FC5C75B /* MaterialIcons.ttf */; };
+		85E8676AB7D1F3E68FB0CE8E /* YuyinIcons.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B191B3524F047476536A91DF /* YuyinIcons.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -44,6 +57,28 @@
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = LxMusicMobile/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		89C6BE57DB24E9ADA2F236DE /* Pods-LxMusicMobile-LxMusicMobileTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LxMusicMobile-LxMusicMobileTests.release.xcconfig"; path = "Target Support Files/Pods-LxMusicMobile-LxMusicMobileTests/Pods-LxMusicMobile-LxMusicMobileTests.release.xcconfig"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		92D4138108830EC36C659F21 /* LXCryptoModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LXCryptoModule.h; sourceTree = "<group>"; };
+		B14AC001D2B9E32AF9399071 /* LXCryptoModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LXCryptoModule.m; sourceTree = "<group>"; };
+		338D187ED493DD89520B7407 /* LXCacheModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LXCacheModule.h; sourceTree = "<group>"; };
+		94569A2904C2B4009FB03D5D /* LXCacheModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LXCacheModule.m; sourceTree = "<group>"; };
+		A5F5610BEB9965ABE5BB39A3 /* LXUserApiModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LXUserApiModule.h; sourceTree = "<group>"; };
+		17DADD3C3AF90747048E491A /* LXUserApiModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LXUserApiModule.m; sourceTree = "<group>"; };
+		F713598828E37CE234A9F79E /* LXAudioDeviceModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LXAudioDeviceModule.h; sourceTree = "<group>"; };
+		E82890297A1BF486F2A25228 /* LXAudioDeviceModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LXAudioDeviceModule.m; sourceTree = "<group>"; };
+		6858BB124A5CDB9FDD1E1C3E /* LXAudioFxModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LXAudioFxModule.h; sourceTree = "<group>"; };
+		8568A179CE9A992EE1CEEAEA /* LXAudioFxModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LXAudioFxModule.m; sourceTree = "<group>"; };
+		46DFA5B55A079BEF68AD7FF7 /* LXFileSystemModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LXFileSystemModule.h; sourceTree = "<group>"; };
+		67CD97C946C2C333075D460B /* LXFileSystemModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LXFileSystemModule.m; sourceTree = "<group>"; };
+		A5176EDF740B1BCD85FBDAB9 /* LXLocalMediaModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LXLocalMediaModule.h; sourceTree = "<group>"; };
+		90555BABD5BAD683194A228F /* LXLocalMediaModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LXLocalMediaModule.m; sourceTree = "<group>"; };
+		B5B4B247031C236C62C2369B /* LXUtilsModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LXUtilsModule.h; sourceTree = "<group>"; };
+		D0D012392439025E4DD8B205 /* LXUtilsModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LXUtilsModule.m; sourceTree = "<group>"; };
+		5E0B0CA69F90B26E287907E7 /* LXGlassViewManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LXGlassViewManager.h; sourceTree = "<group>"; };
+		96EAE554A7955E7C3304CDDC /* LXGlassViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LXGlassViewManager.m; sourceTree = "<group>"; };
+		9AF2FC9701AB4A0AB858127B /* user-api-preload.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = user-api-preload.js; sourceTree = "<group>"; };
+		96220A6EB817F12B93161F3C /* icomoon.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = icomoon.ttf; sourceTree = "<group>"; };
+		C539310AFE35BF532FC5C75B /* MaterialIcons.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = MaterialIcons.ttf; sourceTree = "<group>"; };
+		B191B3524F047476536A91DF /* YuyinIcons.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = YuyinIcons.ttf; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -88,6 +123,10 @@
 			children = (
 				13B07FAF1A68108700A75B9A /* AppDelegate.h */,
 				13B07FB01A68108700A75B9A /* AppDelegate.mm */,
+				13F98B98B4AB0DDD9D532BA2 /* Modules */,
+				EC9FF724565DBC46A8BF5FB5 /* Views */,
+				A9015E3269B6C744C3B5CAF2 /* Resources */,
+				2B0836AC89E17864E1543A25 /* Fonts */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
@@ -146,6 +185,60 @@
 				89C6BE57DB24E9ADA2F236DE /* Pods-LxMusicMobile-LxMusicMobileTests.release.xcconfig */,
 			);
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		13F98B98B4AB0DDD9D532BA2 /* Modules */ = {
+			isa = PBXGroup;
+			children = (
+				92D4138108830EC36C659F21 /* LXCryptoModule.h */,
+				B14AC001D2B9E32AF9399071 /* LXCryptoModule.m */,
+				338D187ED493DD89520B7407 /* LXCacheModule.h */,
+				94569A2904C2B4009FB03D5D /* LXCacheModule.m */,
+				A5F5610BEB9965ABE5BB39A3 /* LXUserApiModule.h */,
+				17DADD3C3AF90747048E491A /* LXUserApiModule.m */,
+				F713598828E37CE234A9F79E /* LXAudioDeviceModule.h */,
+				E82890297A1BF486F2A25228 /* LXAudioDeviceModule.m */,
+				6858BB124A5CDB9FDD1E1C3E /* LXAudioFxModule.h */,
+				8568A179CE9A992EE1CEEAEA /* LXAudioFxModule.m */,
+				46DFA5B55A079BEF68AD7FF7 /* LXFileSystemModule.h */,
+				67CD97C946C2C333075D460B /* LXFileSystemModule.m */,
+				A5176EDF740B1BCD85FBDAB9 /* LXLocalMediaModule.h */,
+				90555BABD5BAD683194A228F /* LXLocalMediaModule.m */,
+				B5B4B247031C236C62C2369B /* LXUtilsModule.h */,
+				D0D012392439025E4DD8B205 /* LXUtilsModule.m */,
+			);
+			name = Modules;
+			path = LxMusicMobile/Modules;
+			sourceTree = "<group>";
+		};
+		EC9FF724565DBC46A8BF5FB5 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				5E0B0CA69F90B26E287907E7 /* LXGlassViewManager.h */,
+				96EAE554A7955E7C3304CDDC /* LXGlassViewManager.m */,
+			);
+			name = Views;
+			path = LxMusicMobile/Views;
+			sourceTree = "<group>";
+		};
+		A9015E3269B6C744C3B5CAF2 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				9AF2FC9701AB4A0AB858127B /* user-api-preload.js */,
+			);
+			name = Resources;
+			path = LxMusicMobile/Resources/script;
+			sourceTree = "<group>";
+		};
+		2B0836AC89E17864E1543A25 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				96220A6EB817F12B93161F3C /* icomoon.ttf */,
+				C539310AFE35BF532FC5C75B /* MaterialIcons.ttf */,
+				B191B3524F047476536A91DF /* YuyinIcons.ttf */,
+			);
+			name = Fonts;
+			path = LxMusicMobile/Fonts;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -242,6 +335,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
+				7ADA1E1F953038DD2D055D72 /* user-api-preload.js in Resources */,
+				6D85F2D3FECC70DDC3303C30 /* icomoon.ttf in Resources */,
+				0A7BA60F90E5E659A8B3DEE5 /* MaterialIcons.ttf in Resources */,
+				85E8676AB7D1F3E68FB0CE8E /* YuyinIcons.ttf in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -393,6 +490,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				13B07FBC1A68108700A75B9A /* AppDelegate.mm in Sources */,
+				56E415C5FA1B9696EC4B2E86 /* LXCryptoModule.m in Sources */,
+				035D1406634C5C9CBFE38A65 /* LXCacheModule.m in Sources */,
+				C2348A938B058173BBB23E17 /* LXUserApiModule.m in Sources */,
+				42BF909CDCB163488B0D62B6 /* LXAudioDeviceModule.m in Sources */,
+				9184329EE6B93BFCE1EE78E7 /* LXAudioFxModule.m in Sources */,
+				67BEB810EE5455256C2E87AA /* LXFileSystemModule.m in Sources */,
+				DA55FFB2ED0A165D48ED44C1 /* LXLocalMediaModule.m in Sources */,
+				A0591018FEBC3DFB012CEDFC /* LXUtilsModule.m in Sources */,
+				405D997AF83741330B968F72 /* LXGlassViewManager.m in Sources */,
 				13B07FC11A68108700A75B9A /* main.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -418,7 +524,7 @@
 					"$(inherited)",
 				);
 				INFOPLIST_FILE = LxMusicMobileTests/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 13.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -429,7 +535,7 @@
 					"-lc++",
 					"$(inherited)",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_BUNDLE_IDENTIFIER = cn.toside.music.mobile.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LxMusicMobile.app/LxMusicMobile";
 			};
@@ -442,7 +548,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				COPY_PHASE_STRIP = NO;
 				INFOPLIST_FILE = LxMusicMobileTests/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 13.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -453,7 +559,7 @@
 					"-lc++",
 					"$(inherited)",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_BUNDLE_IDENTIFIER = cn.toside.music.mobile.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LxMusicMobile.app/LxMusicMobile";
 			};
@@ -465,20 +571,22 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 81;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = LxMusicMobile/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.9.4;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
+					"-lz",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_BUNDLE_IDENTIFIER = cn.toside.music.mobile;
 				PRODUCT_NAME = LxMusicMobile;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -492,19 +600,21 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 81;
 				INFOPLIST_FILE = LxMusicMobile/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.9.4;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
+					"-lz",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_BUNDLE_IDENTIFIER = cn.toside.music.mobile;
 				PRODUCT_NAME = LxMusicMobile;
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
@@ -560,7 +670,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 13.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					/usr/lib/swift,
 					"$(inherited)",
@@ -625,7 +735,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 13.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					/usr/lib/swift,
 					"$(inherited)",

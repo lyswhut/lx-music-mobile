@@ -1,8 +1,9 @@
 import { type InitParams, onScriptAction, sendAction, type ResponseParams, type UpdateInfoParams, type RequestParams } from '@/utils/nativeModules/userApi'
-import { log, setUserApiList, setUserApiStatus } from '@/core/userApi'
+import { setUserApiList, setUserApiStatus } from '@/core/userApi'
 import settingState from '@/store/setting/state'
 import BackgroundTimer from 'react-native-background-timer'
 import { fetchData } from './request'
+import { log } from '@/utils/log'
 import { getUserApiList } from '@/utils/data'
 import { confirmDialog, openUrl, tipDialog } from '@/utils/tools'
 
@@ -38,7 +39,10 @@ export default async(setting: LX.AppSetting) => {
     scriptRequestMap.set(requestKey, req)
   }
   const sendUserApiRequest = async(data: LX.UserApi.UserApiRequestParams) => {
+    const activeApis = global.lx.apis
     const handleApiUpdate = () => {
+      // The queued init event can arrive after the first request for this script.
+      if (activeApis === global.lx.apis) return
       const target = userApiRequestMap.get(data.requestKey)
       if (!target) return
       userApiRequestMap.delete(data.requestKey)
@@ -72,9 +76,8 @@ export default async(setting: LX.AppSetting) => {
     else target.reject(new Error(errorMessage ?? 'failed'))
   }
   const handleStateChange = ({ status, errorMessage, info }: InitParams) => {
-    // console.log(status, message, info)
-    setUserApiStatus(status, errorMessage)
     if (!info || info.id !== settingState.setting['common.apiSource']) return
+    setUserApiStatus(status, errorMessage)
     if (status) {
       if (info.sources) {
         let apis: any = {}
@@ -86,30 +89,14 @@ export default async(setting: LX.AppSetting) => {
             switch (action) {
               case 'musicUrl':
                 apis[source].getMusicUrl = (songInfo: LX.Music.MusicInfo, type: LX.Quality) => {
-                  const requestKey = `request__${Math.random().toString().substring(2)}`
-                  return {
-                    canceleFn() {
-                      // userApiRequestCancel(requestKey)
-                    },
-                    promise: sendUserApiRequest({
-                      requestKey,
-                      data: {
-                        source,
-                        action: 'musicUrl',
-                        info: {
-                          type,
-                          musicInfo: songInfo,
-                        },
-                      },
-                      // eslint-disable-next-line @typescript-eslint/promise-function-async
-                    }).then(res => {
-                      // console.log(res)
-                      return { type, url: res.data.url }
-                    }).catch(err => {
-                      console.log(err.message)
-                      throw err
-                    }),
+                  const resolveUrl = async() => {
+                    const res = await sendUserApiRequest({
+                      requestKey: `request__${Math.random().toString().substring(2)}`,
+                      data: { source, action: 'musicUrl', info: { type, musicInfo: songInfo } },
+                    })
+                    return { type, url: res.data.url }
                   }
+                  return { canceleFn() {}, promise: resolveUrl() }
                 }
                 break
               case 'lyric':
@@ -231,22 +218,12 @@ export default async(setting: LX.AppSetting) => {
       case 'showUpdateAlert':
         showUpdateAlert(event.data)
         break
-      case 'log':
-        switch ((event as unknown as { type: keyof typeof log }).type) {
-          case 'log':
-          case 'info':
-            log.info((event as unknown as { log: string }).log)
-            break
-          case 'error':
-            log.error((event as unknown as { log: string }).log)
-            break
-          case 'warn':
-            log.warn((event as unknown as { log: string }).log)
-            break
-          default:
-            break
-        }
+      case 'log': {
+        if (!global.lx.isEnableUserApiLog) break
+        const { type, log: message } = event as unknown as { type: 'log' | 'info' | 'error' | 'warn', log: string }
+        log[type == 'log' ? 'info' : type](message)
         break
+      }
       default:
         break
     }

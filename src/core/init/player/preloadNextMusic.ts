@@ -1,67 +1,92 @@
-import { getMusicUrl } from '@/core/music'
+import { Image } from 'react-native'
+import BackgroundTimer from 'react-native-background-timer'
+import { getLyricInfo, getMusicUrl, getPicPath } from '@/core/music'
+import { hasDownload } from '@/core/music/offline'
+import { getPreferredTrack, usesIkun } from '@/core/music/ikun'
 import { getNextPlayMusicInfo, resetRandomNextMusicInfo } from '@/core/player/player'
 import { checkUrl } from '@/utils/request'
 import playerState from '@/store/player/state'
-import { isCached } from '@/plugins/player/utils'
-
-
-const preloadMusicInfo = {
-  isLoading: false,
-  preProgress: 0,
-  info: null as LX.Player.PlayMusicInfo | null,
-}
-const resetPreloadInfo = () => {
-  preloadMusicInfo.preProgress = 0
-  preloadMusicInfo.info = null
-  preloadMusicInfo.isLoading = false
-}
-const preloadNextMusicUrl = async(curTime: number) => {
-  if (preloadMusicInfo.isLoading || curTime - preloadMusicInfo.preProgress < 3) return
-  preloadMusicInfo.isLoading = true
-  console.log('preload next music url')
-  const info = await getNextPlayMusicInfo()
-  if (info) {
-    preloadMusicInfo.info = info
-    const url = await getMusicUrl({ musicInfo: info.musicInfo }).catch(() => '')
-    if (url) {
-      console.log('preload url', url)
-      const [cached, available] = await Promise.all([isCached(url), checkUrl(url).then(() => true).catch(() => false)])
-      if (!cached && !available) {
-        const url = await getMusicUrl({ musicInfo: info.musicInfo, isRefresh: true }).catch(() => '')
-        console.log('preload url refresh', url)
-      }
-    }
-  }
-  preloadMusicInfo.isLoading = false
-}
+import settingState from '@/store/setting/state'
+import { getPosition, isCached } from '@/plugins/player/utils'
 
 export default () => {
-  const setProgress = (time: number) => {
-    if (!playerState.musicInfo.id) return
-    preloadMusicInfo.preProgress = time
+  const prefetched = new Set<string>()
+  let nextMusic: ReturnType<typeof getNextPlayMusicInfo> | null = null
+  let progressTimer: number | null = null
+
+  const invalidateNextMusic = () => {
+    nextMusic = null
+    scheduleProgressCheck()
   }
 
-  const handleSetPlayInfo = () => {
+  const resetPreloadInfo = () => {
+    invalidateNextMusic()
+    prefetched.clear()
+  }
+
+  const preloadNextMusic = async() => {
+    const request = getNextPlayMusicInfo()
+    nextMusic = request
+    const info = await request
+    if (request !== nextMusic || !info) return
+
+    const song = info.musicInfo
+    if (prefetched.has(song.id)) return
+    prefetched.add(song.id)
+
+    void getLyricInfo({ musicInfo: song }).catch(err => { console.warn('Next track lyrics unavailable', err) })
+    void getPicPath({ musicInfo: song }).then(async url => {
+      if (url) await Image.prefetch(url)
+    }).catch(err => { console.warn('Next track artwork unavailable', err) })
+
+    if (hasDownload(song.id)) return
+    const priority = usesIkun() && !('progress' in song) && song.source != 'local'
+    const musicInfo = priority ? await getPreferredTrack(song) ?? song : song
+    const url = await getMusicUrl({ musicInfo, allowToggleSource: !priority })
+    if (!/^https?:\/\//i.test(url)) return
+    const [cached, available] = await Promise.all([isCached(url), checkUrl(url).then(() => true).catch(() => false)])
+    if (!cached && !available) {
+      await getMusicUrl({ musicInfo, isRefresh: true, allowToggleSource: !priority })
+    }
+  }
+
+  const handleConfigUpdated: typeof global.state_event.configUpdated = (keys) => {
+    if (!keys.includes('player.togglePlayMethod')) return
+    resetRandomNextMusicInfo()
     resetPreloadInfo()
   }
 
-  const handleConfigUpdated: typeof global.state_event.configUpdated = (keys, settings) => {
-    if (!keys.includes('player.togglePlayMethod')) return
-    if (!preloadMusicInfo.info || preloadMusicInfo.info.isTempPlay) return
-    resetRandomNextMusicInfo()
-    preloadMusicInfo.info = null
-    preloadMusicInfo.preProgress = playerState.progress.nowPlayTime
+  const handlePlayProgressChanged = ({ nowPlayTime, maxPlayTime }: Pick<typeof playerState.progress, 'nowPlayTime' | 'maxPlayTime'>) => {
+    if (nextMusic != null || nowPlayTime <= 0) return
+    const nearEnd = maxPlayTime > 0 && maxPlayTime - nowPlayTime <= 20
+    if (nowPlayTime < 5 && !nearEnd) return
+    void preloadNextMusic().catch(err => { console.warn('Next track preload failed', err) })
   }
 
-  const handlePlayProgressChanged: typeof global.state_event.playProgressChanged = (progress) => {
-    const duration = progress.maxPlayTime
-    if (duration > 10 && duration - progress.nowPlayTime < 10 && !preloadMusicInfo.info) {
-      void preloadNextMusicUrl(progress.nowPlayTime)
-    }
+  // Progress events stop when the screen turns off. Check once at the threshold.
+  const scheduleProgressCheck = () => {
+    if (progressTimer != null) BackgroundTimer.clearTimeout(progressTimer)
+    if (!playerState.isPlay || nextMusic != null) return
+    const song = playerState.playMusicInfo.musicInfo
+    const delay = Math.max(0, 5 - playerState.progress.nowPlayTime) / settingState.setting['player.playbackRate']
+    progressTimer = BackgroundTimer.setTimeout(() => {
+      progressTimer = null
+      if (nextMusic != null) return
+      void getPosition().then(nowPlayTime => {
+        if (playerState.isPlay && song === playerState.playMusicInfo.musicInfo) {
+          handlePlayProgressChanged({ nowPlayTime, maxPlayTime: playerState.progress.maxPlayTime })
+        }
+      }).catch(err => { console.warn('Unable to check preload position', err) })
+    }, Math.ceil(delay * 1000) + 100)
   }
 
-  global.app_event.on('setProgress', setProgress)
-  global.app_event.on('musicToggled', handleSetPlayInfo)
+  global.app_event.on('musicToggled', resetPreloadInfo)
+  global.app_event.on('myListMusicUpdate', (ids: string[]) => {
+    const { playerListId } = playerState.playInfo
+    if (playerListId && ids.includes(playerListId)) invalidateNextMusic()
+  })
+  global.state_event.on('playTempPlayListChanged', invalidateNextMusic)
+  global.state_event.on('playStateChanged', scheduleProgressCheck)
   global.state_event.on('configUpdated', handleConfigUpdated)
   global.state_event.on('playProgressChanged', handlePlayProgressChanged)
 }

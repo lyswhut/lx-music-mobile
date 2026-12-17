@@ -1,65 +1,45 @@
-import { memo } from 'react'
 import { View } from 'react-native'
-
 import Progress from '@/components/player/ProgressBar'
 import Status from './Status'
 import { useProgress } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
+import { formatPlayTime2 } from '@/utils/common'
 import Text from '@/components/common/Text'
 import { useBufferProgress } from '@/plugins/player'
 
-// const FONT_SIZE = 13
-
-const PlayTimeCurrent = ({ timeStr }: { timeStr: string }) => {
-  const theme = useTheme()
-  // console.log(timeStr)
-  return <Text color={theme['c-500']}>{timeStr}</Text>
-}
-
-const PlayTimeMax = memo(({ timeStr }: { timeStr: string }) => {
-  const theme = useTheme()
-  return <Text color={theme['c-500']}>{timeStr}</Text>
-})
-
 export default () => {
-  const { maxPlayTimeStr, nowPlayTimeStr, progress, maxPlayTime } = useProgress()
+  const { nowPlayTime, progress, maxPlayTime } = useProgress()
   const buffered = useBufferProgress()
-
-  // console.log('render playInfo')
+  const theme = useTheme()
 
   return (
     <>
-      <View style={styles.progress}><Progress progress={progress} duration={maxPlayTime} buffered={buffered} /></View>
+      <Progress progress={progress} duration={maxPlayTime} buffered={buffered} />
       <View style={styles.info}>
-        <PlayTimeCurrent timeStr={nowPlayTimeStr} />
-        <View style={styles.status} >
+        <Text size={12} style={styles.time} color={theme['c-700']}>{formatPlayTime2(nowPlayTime)}</Text>
+        <View style={styles.status}>
           <Status />
         </View>
-        <PlayTimeMax timeStr={maxPlayTimeStr} />
+        <Text size={12} style={[styles.time, styles.remaining]} color={theme['c-700']}>−{formatPlayTime2(Math.max(0, maxPlayTime - nowPlayTime))}</Text>
       </View>
     </>
   )
 }
 
-
 const styles = createStyle({
-  progress: {
-    flexGrow: 1,
-    flexShrink: 0,
-    flexDirection: 'column',
-    justifyContent: 'center',
-  },
   info: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    // alignItems: 'center',
-    // backgroundColor: '#ccc',
+    alignItems: 'center',
   },
+  time: {
+    minWidth: '19%',
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+  },
+  remaining: { textAlign: 'right' },
   status: {
-    flexGrow: 1,
-    flexShrink: 1,
-    paddingLeft: 10,
-    paddingRight: 10,
+    flex: 1,
+    paddingHorizontal: 10,
   },
 })

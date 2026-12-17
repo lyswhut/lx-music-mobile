@@ -1,4 +1,5 @@
 import music from '@/utils/musicSdk'
+import { orderSources } from '../state'
 
 
 // import { deduplicationList } from '@common/utils/renderer'
@@ -56,6 +57,6 @@ for (const source of music.sources) {
   }
   maxPages[source.id as LX.OnlineSource] = 0
 }
-state.sources.push('all')
+state.sources = orderSources(state.sources)
 
 export default state

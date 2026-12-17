@@ -2,21 +2,37 @@ package cn.toside.music.mobile.utils;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.Environment;
+import android.os.FileUtils;
+import android.provider.MediaStore;
 import android.util.Log;
+import android.util.LruCache;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 
 import androidx.core.app.LocaleManagerCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.os.LocaleListCompat;
 
 import com.facebook.react.bridge.Arguments;
@@ -24,16 +40,34 @@ import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
 import com.facebook.react.bridge.ReactMethod;
+import com.facebook.react.bridge.UIManager;
 import com.facebook.react.bridge.WritableArray;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.bridge.WritableNativeArray;
+import com.facebook.react.uimanager.UIManagerHelper;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import cn.toside.music.mobile.widget.MusicWidgetProvider;
 
 public class UtilsModule extends ReactContextBaseJavaModule {
+  private static final ExecutorService ARTWORK_LOADER = Executors.newFixedThreadPool(2);
+  private final LruCache<String, String> artworkAccents = new LruCache<>(64);
+  private final Map<String, List<Promise>> pendingAccents = new HashMap<>();
   private final ReactApplicationContext reactContext;
+  private final PlaylistCoverPicker coverPicker;
 
   private int listenerCount = 0;
 
@@ -42,6 +76,7 @@ public class UtilsModule extends ReactContextBaseJavaModule {
   UtilsModule(ReactApplicationContext reactContext) {
     super(reactContext);
     this.reactContext = reactContext;
+    coverPicker = new PlaylistCoverPicker(reactContext);
     utilsEvent = new UtilsEvent(reactContext);
     registerScreenBroadcastReceiver();
   }
@@ -49,6 +84,120 @@ public class UtilsModule extends ReactContextBaseJavaModule {
   @Override
   public String getName() {
     return "UtilsModule";
+  }
+
+  @ReactMethod
+  public void pickPlaylistCover(Promise promise) {
+    reactContext.runOnUiQueueThread(() -> coverPicker.open(getCurrentActivity(), promise));
+  }
+
+  @ReactMethod
+  public void extractArtworkAccent(String url, Promise promise) {
+    if (url == null || url.isEmpty()) {
+      promise.resolve(null);
+      return;
+    }
+    synchronized (pendingAccents) {
+      String cached = artworkAccents.get(url);
+      if (cached != null) {
+        promise.resolve(cached);
+        return;
+      }
+      List<Promise> requests = pendingAccents.get(url);
+      if (requests != null) {
+        requests.add(promise);
+        return;
+      }
+      requests = new ArrayList<>();
+      requests.add(promise);
+      pendingAccents.put(url, requests);
+    }
+    ARTWORK_LOADER.execute(() -> {
+      String accent;
+      try {
+        accent = readArtworkAccent(url);
+      } catch (IOException | SecurityException | IllegalArgumentException e) {
+        accent = null;
+      }
+      List<Promise> requests;
+      synchronized (pendingAccents) {
+        if (accent != null) artworkAccents.put(url, accent);
+        requests = pendingAccents.remove(url);
+      }
+      for (Promise request : requests) request.resolve(accent);
+    });
+  }
+
+  private String readArtworkAccent(String url) throws IOException {
+    Bitmap cover = MusicWidgetProvider.loadArtwork(reactContext, url);
+    Bitmap sample = Bitmap.createScaledBitmap(cover, 64, 64, true);
+    cover.recycle();
+    int[] colors = MusicWidgetProvider.dominantColors(sample, 8);
+    sample.recycle();
+
+    // Swatches are ordered by area. Reward chroma without letting a tiny neon highlight win.
+    float[] hsl = new float[3];
+    float bestScore = 0.08f;
+    int best = 0;
+    for (int i = 0; i < colors.length; i++) {
+      ColorUtils.colorToHSL(colors[i], hsl);
+      hsl[1] = Math.min(0.74f, hsl[1]);
+      float chroma = hsl[1] * (1f - Math.abs(2f * hsl[2] - 1f));
+      float score = chroma / (1f + 0.18f * i);
+      if (score > bestScore) {
+        bestScore = score;
+        best = ColorUtils.HSLToColor(hsl);
+      }
+    }
+    return best == 0 ? null : String.format(Locale.ROOT, "#%06X", best & 0xffffff);
+  }
+
+  @ReactMethod
+  public void localMusicTags(String path, Promise promise) {
+    AsyncTask.runTask(() -> OfflineMusic.tags(reactContext, path), promise);
+  }
+
+  @ReactMethod
+  public void savedMusicFormat(String path, Promise promise) {
+    AsyncTask.runTask(() -> OfflineMusic.format(reactContext, path), promise);
+  }
+
+  @ReactMethod
+  @SuppressWarnings("deprecation")
+  public void isNetworkConnected(Promise promise) {
+    ConnectivityManager manager = (ConnectivityManager) reactContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      promise.resolve(manager.getActiveNetwork() != null);
+    } else {
+      NetworkInfo network = manager.getActiveNetworkInfo();
+      promise.resolve(network != null && network.isConnected());
+    }
+  }
+
+  @ReactMethod
+  @SuppressWarnings("deprecation")
+  public void getNetworkState(Promise promise) {
+    ConnectivityManager manager = (ConnectivityManager) reactContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+    boolean connected;
+    boolean isWifi;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      NetworkCapabilities caps = manager.getNetworkCapabilities(manager.getActiveNetwork());
+      connected = caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+      isWifi = connected && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+    } else {
+      NetworkInfo network = manager.getActiveNetworkInfo();
+      connected = network != null && network.isConnected();
+      isWifi = connected && network.getType() == ConnectivityManager.TYPE_WIFI;
+    }
+    WritableMap state = Arguments.createMap();
+    state.putBoolean("connected", connected);
+    state.putBoolean("isWifi", isWifi);
+    promise.resolve(state);
+  }
+
+  @ReactMethod
+  public void publishMusic(String tmp, String title, String artist, String album, int seconds, Promise promise) {
+    AsyncTask.runTask(() -> OfflineMusic.publish(reactContext, tmp, title, artist, album, seconds), promise);
   }
 
   @ReactMethod
@@ -174,6 +323,32 @@ public class UtilsModule extends ReactContextBaseJavaModule {
   }
 
   @ReactMethod
+  public void performHaptic(String type) {
+    final Activity activity = getCurrentActivity();
+    if (activity == null) return;
+    activity.runOnUiThread(() -> {
+      Window window = activity.getWindow();
+      if (window == null) return;
+      View decor = window.getDecorView();
+      int constant;
+      if ("tick".equals(type)) {
+        constant = HapticFeedbackConstants.CLOCK_TICK;
+      } else if ("confirm".equals(type)) {
+        constant = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+            ? HapticFeedbackConstants.CONFIRM
+            : HapticFeedbackConstants.CONTEXT_CLICK;
+      } else if ("longPress".equals(type)) {
+        constant = HapticFeedbackConstants.LONG_PRESS;
+      } else {
+        constant = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+            ? HapticFeedbackConstants.CONTEXT_CLICK
+            : HapticFeedbackConstants.KEYBOARD_TAP;
+      }
+      decor.performHapticFeedback(constant, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+    });
+  }
+
+  @ReactMethod
   public void screenkeepAwake() {
     // https://github.com/corbt/react-native-keep-awake/blob/master/android/src/main/java/com/corbt/keepawake/KCKeepAwake.java
     final Activity activity = getCurrentActivity();
@@ -268,6 +443,112 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     shareIntent.putExtra(Intent.EXTRA_TEXT,text);
     shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
     Objects.requireNonNull(reactContext.getCurrentActivity()).startActivity(Intent.createChooser(shareIntent, shareTitle));
+  }
+
+  @ReactMethod
+  public void captureViewPoster(int viewTag, String title, boolean share, Promise promise) {
+    reactContext.runOnUiQueueThread(() -> {
+      try {
+        UIManager manager = UIManagerHelper.getUIManagerForReactTag(reactContext, viewTag);
+        View view = manager == null ? null : manager.resolveView(viewTag);
+        if (view == null || view.getWidth() == 0 || view.getHeight() == 0) {
+          promise.reject("E_POSTER", "Poster view is not ready");
+          return;
+        }
+        float scale = Math.min(1440f / view.getWidth(), 2560f / view.getHeight());
+        Bitmap bitmap = Bitmap.createBitmap(Math.round(view.getWidth() * scale),
+            Math.round(view.getHeight() * scale), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.scale(scale, scale);
+        view.draw(canvas);
+        new Thread(() -> savePoster(bitmap, title, share, promise)).start();
+      } catch (RuntimeException e) {
+        promise.reject("E_POSTER", e);
+      }
+    });
+  }
+
+  private void savePoster(Bitmap bitmap, String title, boolean share, Promise promise) {
+    try {
+      String name = OfflineMusic.fileStem(title) + "-" + System.currentTimeMillis() + ".png";
+      File cache = null;
+      // The FileProvider in file_paths.xml only exposes the app cache.
+      if (share || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        File directory = new File(reactContext.getCacheDir(), Environment.DIRECTORY_PICTURES);
+        if (!directory.mkdirs() && !directory.isDirectory()) throw new IOException("Cannot create poster directory");
+        cache = new File(directory, name);
+        try (FileOutputStream out = new FileOutputStream(cache)) {
+          writePng(bitmap, out);
+        }
+      }
+      Uri saved = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+          ? publishPoster(bitmap, name, cache) : Uri.fromFile(cache);
+      if (share) {
+        Uri stream = FileProvider.getUriForFile(reactContext, reactContext.getPackageName() + ".provider", cache);
+        reactContext.runOnUiQueueThread(() -> sharePoster(stream, title, saved, promise));
+      } else {
+        promise.resolve(saved.toString());
+      }
+    } catch (IOException | RuntimeException e) {
+      promise.reject("E_POSTER", e);
+    } finally {
+      bitmap.recycle();
+    }
+  }
+
+  private static void writePng(Bitmap bitmap, OutputStream out) throws IOException {
+    if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new IOException("Cannot encode poster");
+  }
+
+  private Uri publishPoster(Bitmap bitmap, String name, File cache) throws IOException {
+    ContentResolver resolver = reactContext.getContentResolver();
+    ContentValues values = new ContentValues();
+    values.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+    values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+    values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/云商音乐");
+    values.put(MediaStore.Images.Media.IS_PENDING, 1);
+    Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+    if (uri == null) throw new IOException("Cannot create poster");
+    boolean complete = false;
+    try {
+      try (OutputStream out = resolver.openOutputStream(uri)) {
+        if (out == null) throw new IOException("Cannot open poster");
+        if (cache == null) {
+          writePng(bitmap, out);
+        } else {
+          try (FileInputStream in = new FileInputStream(cache)) {
+            FileUtils.copy(in, out);
+          }
+        }
+      }
+      values.clear();
+      values.put(MediaStore.Images.Media.IS_PENDING, 0);
+      if (resolver.update(uri, values, null, null) != 1) throw new IOException("Cannot publish poster");
+      complete = true;
+      return uri;
+    } finally {
+      if (!complete) resolver.delete(uri, null, null);
+    }
+  }
+
+  private void sharePoster(Uri stream, String title, Uri saved, Promise promise) {
+    Activity activity = getCurrentActivity();
+    if (activity == null) {
+      promise.reject("E_SHARE", "No activity available to share poster");
+      return;
+    }
+    Intent intent = new Intent(Intent.ACTION_SEND)
+        .setType("image/png")
+        .putExtra(Intent.EXTRA_STREAM, stream)
+        .putExtra(Intent.EXTRA_SUBJECT, title)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    intent.setClipData(ClipData.newRawUri(title, stream));
+    try {
+      activity.startActivity(Intent.createChooser(intent, title));
+      promise.resolve(saved.toString());
+    } catch (ActivityNotFoundException | SecurityException e) {
+      promise.reject("E_SHARE", e);
+    }
   }
 
   // https://stackoverflow.com/questions/73463341/in-per-app-language-how-to-get-app-locale-in-api-33-if-system-locale-is-diffe

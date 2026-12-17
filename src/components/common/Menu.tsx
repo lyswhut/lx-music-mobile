@@ -1,213 +1,129 @@
-import { useImperativeHandle, forwardRef, useMemo, useRef, useState, type Ref } from 'react'
-import { View, Animated, TouchableHighlight } from 'react-native'
-import { useWindowSize } from '@/utils/hooks'
-
-import Modal, { type ModalType } from './Modal'
-
-import { createStyle } from '@/utils/tools'
+import { useRef, type ReactNode } from 'react'
+import { ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native'
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons'
 import { useTheme } from '@/store/theme/hook'
+import { coverUrl } from '@/utils/cover'
+import GlassSheet, { type GlassSheetType } from './GlassSheet'
+import Image from './Image'
 import Text from './Text'
-import { scaleSizeH, scaleSizeW } from '@/utils/pixelRatio'
 
-const menuItemHeight = scaleSizeH(40)
-const menuItemWidth = scaleSizeW(100)
+export type Menus = ReadonlyArray<{ action: string, label: string, disabled?: boolean, onLongPress?: () => void }>
 
-export interface Position { w: number, h: number, x: number, y: number, menuWidth?: number, menuHeight?: number }
-export interface MenuSize { width?: number, height?: number }
-export type Menus = Readonly<Array<{ action: string, label: string, disabled?: boolean }>>
-
-const styles = createStyle({
-  mask: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    opacity: 0,
-    backgroundColor: 'black',
-  },
-  menu: {
-    position: 'absolute',
-    // borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'lightgray',
-    borderRadius: 2,
-    backgroundColor: 'white',
-    elevation: 3,
-  },
-  menuItem: {
-    paddingLeft: 10,
-    paddingRight: 10,
-    // height: menuItemHeight,
-    // width: menuItemWidth,
-    // alignItems: 'center',
-    justifyContent: 'center',
-    // backgroundColor: '#ccc',
-  },
-  // menuText: {
-  //   // textAlign: 'center',
-  //   fontSize: 14,
-  // },
-})
-
-interface Props<M extends Menus = Menus> {
-  menus: Readonly<M>
-  onPress?: (menu: M[number]) => void
-  buttonPosition: Position
-  menuSize: MenuSize
+export interface MenuProps<M extends Menus> {
+  title: ReactNode
+  menus: M
+  onPress: (menu: M[number]) => void
+  activeId?: M[number]['action']
   onHide: () => void
-  width?: number
-  height?: number
-  fontSize?: number
-  center?: boolean
-  activeId?: M[number]['action'] | null
 }
 
-const Menu = ({
-  buttonPosition,
-  menuSize,
-  menus,
-  width,
-  height,
-  onPress = () => {},
-  onHide,
-  activeId,
-  fontSize = 15,
-  center = false,
-}: Props) => {
+const icons: Record<string, string> = {
+  play: 'play-arrow',
+  lyrics: 'lyrics',
+  lyricsOff: 'subtitles-off',
+  comment: 'chat-bubble-outline',
+  share: 'share',
+  playLater: 'playlist-play',
+  add: 'playlist-add',
+  collect: 'favorite-border',
+  download: 'file-download',
+  select: 'check-circle-outline',
+  move: 'drive-file-move',
+  editMetadata: 'edit',
+  changePosition: 'swap-vert',
+  toggleSource: 'swap-horiz',
+  searchSinger: 'search',
+  copyName: 'content-copy',
+  musicSourceDetail: 'open-in-new',
+  removeCache: 'cleaning-services',
+  dislike: 'block',
+  remove: 'delete-outline',
+  new: 'add',
+  home: 'home',
+  exit: 'exit-to-app',
+  rename: 'edit',
+  sort: 'sort',
+  duplicateMusic: 'content-copy',
+  local_file: 'library-music',
+  sync: 'sync',
+  import: 'file-download',
+  export: 'file-upload',
+  local: 'folder-open',
+  online: 'link',
+}
+
+export const SongHeading = ({ song }: { song: LX.Music.MusicInfo }) => {
   const theme = useTheme()
-  const windowSize = useWindowSize()
-  // const fadeAnim = useRef(new Animated.Value(0)).current
-  // console.log(buttonPosition)
-
-  const menuItemStyle = useMemo(() => {
-    return {
-      width: width ?? menuSize.width ?? menuItemWidth,
-      height: height ?? menuSize.height ?? menuItemHeight,
-    }
-  }, [menuSize, width, height])
-
-  const menuStyle = useMemo(() => {
-    let menuHeight = menus.length * menuItemStyle.height
-    const topHeight = buttonPosition.y - 20
-    const bottomHeight = windowSize.height - buttonPosition.y - buttonPosition.h - 20
-    if (menuHeight > topHeight && menuHeight > bottomHeight) menuHeight = Math.max(topHeight, bottomHeight)
-
-    const menuWidth = menuItemStyle.width
-    const bottomSpace = windowSize.height - buttonPosition.y - buttonPosition.h - 20
-    const rightSpace = windowSize.width - buttonPosition.x - menuWidth
-    const showInBottom = bottomSpace >= menuHeight
-    const showInRight = rightSpace >= menuWidth
-    const frameStyle: {
-      height: number
-      width: number
-      top: number
-      left?: number
-      right?: number
-    } = {
-      height: menuHeight,
-      top: showInBottom ? buttonPosition.y + buttonPosition.h : buttonPosition.y - menuHeight,
-      width: menuWidth,
-    }
-    if (showInRight) {
-      frameStyle.left = buttonPosition.x
-    } else {
-      frameStyle.right = windowSize.width - buttonPosition.x - buttonPosition.w
-    }
-    return frameStyle
-  }, [menus.length, menuItemStyle, buttonPosition, windowSize])
-
-  const menuPress = (menu: Menus[number]) => {
-    // if (menu.disabled) return
-    onPress(menu)
-    onHide()
-  }
-
-  // console.log('render menu')
-  // console.log(activeId)
-  // console.log(menuStyle)
-  // console.log(menuItemStyle)
   return (
-    <View style={{ ...styles.menu, ...menuStyle, backgroundColor: theme['c-content-background'] }} onStartShouldSetResponder={() => true}>
-      <Animated.ScrollView keyboardShouldPersistTaps={'always'}>
-        {
-          menus.map((menu, index) => (
-            menu.disabled
-              ? (
-                  <View
-                    key={menu.action}
-                    style={{ ...styles.menuItem, width: menuItemStyle.width, height: menuItemStyle.height, opacity: 0.4 }}
-                  >
-                    <Text style={{ textAlign: center ? 'center' : 'left' }} size={fontSize} numberOfLines={1}>{menu.label}</Text>
-                  </View>
-                )
-              : menu.action == activeId
-                ? (
-                    <View
-                      key={menu.action}
-                      style={{ ...styles.menuItem, width: menuItemStyle.width, height: menuItemStyle.height }}
-                    >
-                      <Text style={{ textAlign: center ? 'center' : 'left' }} color={theme['c-primary-font-active']} size={fontSize} numberOfLines={1}>{menu.label}</Text>
-                    </View>
-                  )
-                : (
-                    <TouchableHighlight
-                      key={menu.action}
-                      style={{ ...styles.menuItem, width: menuItemStyle.width, height: menuItemStyle.height }}
-                      underlayColor={theme['c-primary-background-active']}
-                      onPress={() => { menuPress(menu) }}
-                    >
-                      <Text style={{ textAlign: center ? 'center' : 'left' }} size={fontSize} numberOfLines={1}>{menu.label}</Text>
-                    </TouchableHighlight>
-                  )
-
-          ))
-        }
-      </Animated.ScrollView>
+    <View style={styles.song}>
+      <Image url={coverUrl(song.meta.picUrl, 220)} style={styles.cover} />
+      <View style={styles.info}>
+        <Text accessibilityRole="header" numberOfLines={1} size={17} style={styles.title}>{song.name}</Text>
+        <Text numberOfLines={1} size={14} color={theme['c-650']}>{song.singer}</Text>
+      </View>
     </View>
   )
 }
 
-export interface MenuProps<M extends Menus = Menus> {
-  menus: M
-  onPress: (menu: M[number]) => void
-  onHide?: () => void
-  width?: number
-  height?: number
-  fontSize?: number
-  center?: boolean
-  activeId?: M[number]['action'] | null
-}
-
-export interface MenuType {
-  show: (position: Position, menuSize?: MenuSize) => void
-  hide: () => void
-}
-
-const Component = <M extends Menus>({ menus, width, height, activeId, onHide, onPress, fontSize, center }: MenuProps<M>, ref: Ref<MenuType>) => {
-  // console.log(visible)
-  const modalRef = useRef<ModalType>(null)
-  const [position, setPosition] = useState<Position>({ w: 0, h: 0, x: 0, y: 0 })
-  const [menuSize, setMenuSize] = useState<MenuSize>({ })
-  const hide = () => {
-    modalRef.current?.setVisible(false)
+export default function Menu<M extends Menus>({ title, menus, activeId, onHide, onPress }: MenuProps<M>) {
+  const theme = useTheme()
+  const sheet = useRef<GlassSheetType>(null)
+  const pending = useRef<M[number]>()
+  const { width, height } = useWindowDimensions()
+  const choices = activeId != null
+  const columns = !choices && width > height && width >= 540
+  const close = () => {
+    onHide()
+    // Wait for the modal to release focus before opening another sheet or screen.
+    if (pending.current) onPress(pending.current)
   }
-  useImperativeHandle(ref, () => ({
-    show(newPosition, menuSize) {
-      setPosition(newPosition)
-      if (menuSize) setMenuSize(menuSize)
-      modalRef.current?.setVisible(true)
-    },
-    hide() {
-      hide()
-    },
-  }))
-
   return (
-    <Modal onHide={onHide} ref={modalRef}>
-      <Menu menus={menus} width={width} height={height} activeId={activeId} buttonPosition={position} menuSize={menuSize} onPress={onPress} onHide={hide} fontSize={fontSize} center={center} />
-    </Modal>
+    <GlassSheet title={title} ref={sheet} onClose={close}>
+      <ScrollView contentContainerStyle={[styles.list, columns && styles.columns]} keyboardShouldPersistTaps="handled">
+        {menus.map(item => {
+          if (item.disabled) return null
+          const selected = item.action == activeId
+          const color = (item.action == 'remove' || item.action == 'exit') ? (theme.isDark ? '#ff6961' : '#dc2638') : theme['c-font']
+          return (
+            <TouchableOpacity key={item.action}
+              accessibilityRole={choices ? 'radio' : 'button'}
+              accessibilityState={choices ? { checked: selected } : undefined}
+              activeOpacity={0.58}
+              onLongPress={item.onLongPress}
+              style={[styles.row, columns && styles.half, selected && { backgroundColor: theme['c-primary-alpha-900'] }]}
+              onPress={() => {
+                if (!selected) pending.current = item
+                sheet.current?.dismiss()
+              }}>
+              {!choices && <MaterialIcons name={icons[item.action]} color={color} size={21} />}
+              <View style={[styles.label, { borderColor: theme['c-150'] }]}>
+                <Text size={16.5} color={color} style={styles.info}>{item.label}</Text>
+                {selected && <MaterialIcons name="check" size={22} color={theme['c-primary']} />}
+              </View>
+            </TouchableOpacity>
+          )
+        })}
+      </ScrollView>
+    </GlassSheet>
   )
 }
 
-// export default forwardRef(Component) as ForwardRefFn<MenuType>
-export default forwardRef(Component) as <M extends Menus>(p: MenuProps<M> & { ref?: Ref<MenuType> }) => JSX.Element | null
+const styles = StyleSheet.create({
+  song: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: 12, paddingBottom: 4 },
+  cover: { width: 46, height: 46, borderRadius: 8 },
+  title: { fontWeight: '700' },
+  info: { flex: 1, gap: 2 },
+  list: { paddingHorizontal: 10, paddingBottom: 12 },
+  columns: { flexDirection: 'row', flexWrap: 'wrap' },
+  half: { width: '50%' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 11, borderRadius: 14 },
+  label: {
+    flex: 1,
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+})

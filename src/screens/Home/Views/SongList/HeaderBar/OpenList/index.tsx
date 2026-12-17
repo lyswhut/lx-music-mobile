@@ -1,68 +1,72 @@
-import { useRef, forwardRef, useImperativeHandle } from 'react'
-// import { Icon } from '@/components/common/Icon'
-import Button from '@/components/common/Button'
-// import { navigations } from '@/navigation'
-import Modal, { type ModalType } from './Modal'
-import { type Source } from '@/store/songlist/state'
-import { createStyle } from '@/utils/tools'
+import { useRef, useState } from 'react'
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native'
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons'
+import GlassSheet, { type GlassSheetType } from '@/components/common/GlassSheet'
+import Input from '@/components/common/Input'
 import Text from '@/components/common/Text'
 import { useI18n } from '@/lang'
 import { navigations } from '@/navigation'
 import commonState from '@/store/common/state'
+import { type Source } from '@/store/songlist/state'
+import { useTheme } from '@/store/theme/hook'
 
-// export interface OpenListProps {
-//   onTagChange: (name: string, id: string) => void
-// }
-
-export interface OpenListType {
-  setInfo: (source: Source) => void
-}
-
-export default forwardRef<OpenListType, {}>((props, ref) => {
+export default ({ source }: { source: Source }) => {
   const t = useI18n()
-  const modalRef = useRef<ModalType>(null)
-  const songlistInfoRef = useRef<{ source: Source }>({ source: 'kw' })
-
-  useImperativeHandle(ref, () => ({
-    setInfo(source) {
-      songlistInfoRef.current.source = source
-    },
-  }))
-
-  const handleOpenSonglist = (id: string) => {
-    // console.log(id, songlistInfoRef.current.source)
+  const theme = useTheme()
+  const sheet = useRef<GlassSheetType>(null)
+  const [text, setText] = useState<string>()
+  const pending = useRef('')
+  const id = text?.trim()
+  const open = () => {
+    if (!id) return
+    pending.current = id
+    sheet.current?.dismiss()
+  }
+  const close = () => {
+    setText(undefined)
+    if (!pending.current) return
     navigations.pushSonglistDetailScreen(commonState.componentIds.home!, {
       play_count: undefined,
-      id,
+      id: pending.current,
       author: '',
       name: '',
       img: undefined,
       desc: undefined,
-      source: songlistInfoRef.current.source,
+      source,
     })
+    pending.current = ''
   }
-
-  // const handleSourceChange: ModalProps['onSourceChange'] = (source) => {
-  //   songlistInfoRef.current.source = source
-  // }
-
-
+  const backgroundColor = theme.isDark ? '#ffffff19' : '#79798c15'
   return (
     <>
-      <Button style={styles.button} onPress={() => modalRef.current?.show(songlistInfoRef.current.source)}>
-        <Text>{t('songlist_open')}</Text>
-      </Button>
-      <Modal ref={modalRef} onOpenId={handleOpenSonglist} />
+      <TouchableOpacity style={[styles.button, { backgroundColor }]} accessibilityRole="button"
+        accessibilityLabel={t('songlist_open_input_placeholder')} onPress={() => { setText('') }}>
+        <MaterialIcons name="link" size={23} color={theme['c-font']} />
+      </TouchableOpacity>
+      {text != null && <GlassSheet ref={sheet} title={t('songlist_open') + ' · ' + t(`source_${source}`)} onClose={close}
+        action={<TouchableOpacity accessibilityRole="button" disabled={!id} onPress={open}
+          style={[styles.confirm, { backgroundColor: theme['c-primary'], opacity: id ? 1 : 0.5 }]}>
+          <Text size={15} style={styles.label} color={theme['c-content-background']}>{t('confirm')}</Text>
+        </TouchableOpacity>}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          <View style={styles.row}>
+            <Input autoFocus value={text} maxLength={500} onChangeText={setText} returnKeyType="go" onSubmitEditing={open}
+              placeholder={t('songlist_open_input_placeholder')} placeholderTextColor={theme['c-600']}
+              style={[styles.input, { backgroundColor }]} />
+          </View>
+          <Text size={14} color={theme['c-650']} style={styles.note}>{t('songlist_open_input_tip')}</Text>
+        </ScrollView>
+      </GlassSheet>}
     </>
   )
-})
+}
 
-const styles = createStyle({
-  button: {
-    // backgroundColor: '#ccc',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingLeft: 12,
-    paddingRight: 12,
-  },
+const styles = StyleSheet.create({
+  button: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  confirm: { minHeight: 38, borderRadius: 20, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  label: { fontWeight: '600' },
+  content: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 20, gap: 14 },
+  row: { height: 46, flexDirection: 'row' },
+  input: { height: 46, paddingHorizontal: 16, borderRadius: 23 },
+  note: { lineHeight: 21, marginHorizontal: 4 },
 })

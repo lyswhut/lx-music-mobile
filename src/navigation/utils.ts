@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import { Navigation } from 'react-native-navigation'
 import {
   VERSION_MODAL,
@@ -8,6 +9,9 @@ import themeState from '@/store/theme/state'
 
 
 export const getStatusBarStyle = (isDark: boolean) => isDark ? 'light' : 'dark'
+
+export const getNavigationBarOptions = (backgroundColor: string) =>
+  Platform.OS == 'android' ? { navigationBar: { backgroundColor } } : {}
 
 export const dismissOverlay = async(compId: string) => Navigation.dismissOverlay(compId)
 
@@ -34,10 +38,7 @@ export const showPactModal = () => {
           style: getStatusBarStyle(theme.isDark),
           backgroundColor: 'transparent',
         },
-        navigationBar: {
-          // visible: false,
-          backgroundColor: theme['c-content-background'],
-        },
+        ...getNavigationBarOptions(theme['c-content-background']),
         // animations: {
 
         //   showModal: {
@@ -83,10 +84,7 @@ export const showVersionModal = () => {
           style: getStatusBarStyle(theme.isDark),
           backgroundColor: 'transparent',
         },
-        navigationBar: {
-          // visible: false,
-          backgroundColor: theme['c-content-background'],
-        },
+        ...getNavigationBarOptions(theme['c-content-background']),
         // animations: {
 
         //   showModal: {
@@ -132,10 +130,7 @@ export const showSyncModeModal = () => {
           style: getStatusBarStyle(theme.isDark),
           backgroundColor: 'transparent',
         },
-        navigationBar: {
-          // visible: false,
-          backgroundColor: theme['c-content-background'],
-        },
+        ...getNavigationBarOptions(theme['c-content-background']),
         // animations: {
 
         //   showModal: {

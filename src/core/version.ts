@@ -4,8 +4,10 @@ import versionActions from '@/store/version/action'
 import versionState, { type InitState } from '@/store/version/state'
 import { getIgnoreVersion, getIgnoreVersionFailTipTime, saveIgnoreVersion, saveIgnoreVersionFailTipTime } from '@/utils/data'
 import { showVersionModal } from '@/navigation'
+import { Platform } from 'react-native'
 import { Navigation } from 'react-native-navigation'
-import { toast } from '@/utils/tools'
+import { openUrl, toast } from '@/utils/tools'
+import { homepage } from '../../package.json'
 
 export const showModal = () => {
   if (versionState.showModal) return
@@ -69,6 +71,11 @@ export const checkUpdate = async() => {
 }
 
 export const downloadUpdate = () => {
+  if (Platform.OS == 'ios') {
+    void openUrl(`${homepage}/releases`)
+    return
+  }
+
   versionActions.setVersionInfo({ status: 'downloading' })
   versionActions.setProgress({ total: 0, current: 0 })
 

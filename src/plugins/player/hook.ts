@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
-import TrackPlayer, { State, Event } from 'react-native-track-player'
+import { State } from 'react-native-track-player'
+import { getBufferedPosition, getDuration, getPlaybackState, getPosition, onPlaybackState } from './utils'
 
 /** Get current playback state and subsequent updatates  */
 export const usePlaybackState = () => {
@@ -7,15 +8,13 @@ export const usePlaybackState = () => {
 
   useEffect(() => {
     async function setPlayerState() {
-      const playerState = await TrackPlayer.getState()
+      const playerState = await getPlaybackState()
       setState(playerState)
     }
 
     void setPlayerState()
 
-    const sub = TrackPlayer.addEventListener(Event.PlaybackState, data => {
-      setState(data.state as State)
-    })
+    const sub = onPlaybackState(setState)
 
     return () => { sub.remove() }
   }, [])
@@ -80,9 +79,9 @@ export function useProgress(updateInterval: number) {
 
   const getProgress = async() => {
     const [position, duration, buffered] = await Promise.all([
-      TrackPlayer.getPosition(),
-      TrackPlayer.getDuration(),
-      TrackPlayer.getBufferedPosition(),
+      getPosition(),
+      getDuration(),
+      getBufferedPosition(),
     ])
     // After the asynchronous code is executed, if the component has been uninstalled, do not update the status
     if (isUnmountedRef.current) return
@@ -119,7 +118,7 @@ export function useBufferProgress() {
     let isUnmounted = false
     let preBuffered = 0
     let duration = 0
-    let interval: NodeJS.Timer | null = null
+    let interval: ReturnType<typeof setInterval> | null = null
 
     const clearItv = () => {
       if (!interval) return
@@ -127,7 +126,7 @@ export function useBufferProgress() {
       interval = null
     }
     const updateBuffer = async() => {
-      const buffered = await (duration ? TrackPlayer.getBufferedPosition() : Promise.all([TrackPlayer.getBufferedPosition(), TrackPlayer.getDuration()]).then(([buffered, _duration]) => {
+      const buffered = await (duration ? getBufferedPosition() : Promise.all([getBufferedPosition(), getDuration()]).then(([buffered, _duration]) => {
         duration = _duration
         return buffered
       }))
@@ -139,8 +138,8 @@ export function useBufferProgress() {
       setProgress(duration ? (buffered / duration) : 0)
     }
 
-    const sub = TrackPlayer.addEventListener(Event.PlaybackState, data => {
-      switch (data.state) {
+    const sub = onPlaybackState(state => {
+      switch (state) {
         case State.None:
           // console.log('state', 'None')
           setProgress(0)
@@ -174,7 +173,7 @@ export function useBufferProgress() {
     })
 
     void updateBuffer()
-    void TrackPlayer.getState().then((state) => {
+    void getPlaybackState().then((state) => {
       if (state == State.Buffering) interval = setInterval(updateBuffer, 1000)
     })
     return () => {

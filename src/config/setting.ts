@@ -10,7 +10,14 @@ import { exitApp, tipDialog } from '@/utils/tools'
 
 
 const primitiveType = ['string', 'boolean', 'number']
-const checkPrimitiveType = (val: any): boolean => val === null || primitiveType.includes(typeof val)
+const checkSettingValue = (val: any): boolean => val === null || primitiveType.includes(typeof val) || Array.isArray(val)
+const isSameSettingValue = (a: any, b: any): boolean => {
+  if (a === b) return true
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, idx) => item === b[idx])
+  }
+  return false
+}
 
 const mergeSetting = (originSetting: LX.AppSetting, targetSetting?: Partial<LX.AppSetting> | null): {
   setting: LX.AppSetting
@@ -29,30 +36,24 @@ const mergeSetting = (originSetting: LX.AppSetting, targetSetting?: Partial<LX.A
     if (originSettingKeys.length > targetSettingKeys.length) {
       for (const key of targetSettingKeys as Array<keyof LX.AppSetting>) {
         const targetValue: any = targetSetting[key]
-        const isPrimitive = checkPrimitiveType(targetValue)
-        // if (checkPrimitiveType(value)) {
-        if (!isPrimitive || targetValue == originSettingCopy[key] || originSettingCopy[key] === undefined) continue
+        const isSupported = checkSettingValue(targetValue)
+        if (!isSupported || isSameSettingValue(targetValue, originSettingCopy[key]) || originSettingCopy[key] === undefined) continue
+        const storedValue = Array.isArray(targetValue) ? [...targetValue] : targetValue
         updatedSettingKeys.push(key)
-        updatedSetting[key] = targetValue
+        updatedSetting[key] = storedValue
         // @ts-expect-error
-        originSettingCopy[key] = targetValue
-        // } else {
-        //   if (!isPrimitive && currentValue != undefined) handleMergeSetting(value, currentValue)
-        // }
+        originSettingCopy[key] = storedValue
       }
     } else {
       for (const key of originSettingKeys as Array<keyof LX.AppSetting>) {
         const targetValue: any = targetSetting[key]
-        const isPrimitive = checkPrimitiveType(targetValue)
-        // if (checkPrimitiveType(value)) {
-        if (!isPrimitive || targetValue == originSettingCopy[key]) continue
+        const isSupported = checkSettingValue(targetValue)
+        if (!isSupported || isSameSettingValue(targetValue, originSettingCopy[key])) continue
+        const storedValue = Array.isArray(targetValue) ? [...targetValue] : targetValue
         updatedSettingKeys.push(key)
-        updatedSetting[key] = targetValue
+        updatedSetting[key] = storedValue
         // @ts-expect-error
-        originSettingCopy[key] = targetValue
-        // } else {
-        //   if (!isPrimitive && currentValue != undefined) handleMergeSetting(value, currentValue)
-        // }
+        originSettingCopy[key] = storedValue
       }
     }
   }

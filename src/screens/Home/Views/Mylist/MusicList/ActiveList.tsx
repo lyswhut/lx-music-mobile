@@ -1,18 +1,25 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
-import { TouchableOpacity } from 'react-native'
-
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons'
 import { Icon } from '@/components/common/Icon'
-import { BorderWidths } from '@/theme'
-import { useTheme } from '@/store/theme/hook'
-import { useActiveListId, useListFetching } from '@/store/list/hook'
-import listState from '@/store/list/state'
-import { createStyle } from '@/utils/tools'
-import { getListPrevSelectId } from '@/utils/data'
-import { setActiveList } from '@/core/list'
-import Text from '@/components/common/Text'
-import { LIST_IDS } from '@/config/constant'
+import { useGlassColors } from '@/components/common/Glass'
+import Image from '@/components/common/Image'
 import Loading from '@/components/common/Loading'
-import { useSettingValue } from '@/store/setting/hook'
+import SpringPressable from '@/components/common/SpringPressable'
+import Text from '@/components/common/Text'
+import { LIST_IDS, MUSIC_TOGGLE_MODE } from '@/config/constant'
+import { updateSetting } from '@/core/common'
+import { downloadSongs } from '@/core/music/offline'
+import { usePlaylistCover } from '@/core/playlistCover'
+import { playList } from '@/core/player/player'
+import { useI18n } from '@/lang'
+import { useActiveListId, useListFetching, useMusicList, useMyList } from '@/store/list/hook'
+import listState from '@/store/list/state'
+import { usePlayMusicInfo } from '@/store/player/hook'
+import { getRandom } from '@/utils/common'
+import { useHorizontalMode } from '@/utils/hooks'
+import { toast } from '@/utils/tools'
+import ListNameEdit, { type ListNameEditType } from '../MyList/ListNameEdit'
 
 export interface ActiveListProps {
   onShowSearchBar: () => void
@@ -22,86 +29,101 @@ export interface ActiveListType {
   setVisibleBar: (visible: boolean) => void
 }
 
-export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, onScrollToTop }, ref) => {
-  const theme = useTheme()
-  const currentListId = useActiveListId()
-  const fetching = useListFetching(currentListId)
-  const langId = useSettingValue('common.langId')
-  const currentListName = useMemo(() => {
-    switch (currentListId) {
-      case LIST_IDS.TEMP:
-        return global.i18n.t('list_name_temp')
-      case LIST_IDS.DEFAULT:
-        return global.i18n.t('list_name_default')
-      case LIST_IDS.LOVE:
-        return global.i18n.t('list_name_love')
-      default:
-        return listState.allList.find(l => l.id === currentListId)?.name ?? ''
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentListId, langId])
-  const [visibleBar, setVisibleBar] = useState(true)
-
-  useImperativeHandle(ref, () => ({
-    setVisibleBar(visible) {
-      setVisibleBar(visible)
-    },
-  }))
-
-  const showList = () => {
-    global.app_event.changeLoveListVisible(true)
+const Actions = ({ id, tracks }: { id: string, tracks: LX.List.ListMusics }) => {
+  const t = useI18n()
+  const { accent, primaryText, surface, radii } = useGlassColors()
+  const { listId } = usePlayMusicInfo()
+  const onlineTracks = useMemo(() => tracks.filter(track => track.source != 'local'), [tracks])
+  const pill = [styles.pill, { borderRadius: radii.pill, backgroundColor: surface }]
+  const shuffle = () => {
+    updateSetting({ 'player.togglePlayMethod': MUSIC_TOGGLE_MODE.random })
+    void playList(id, getRandom(0, tracks.length))
+  }
+  const download = () => {
+    void downloadSongs(onlineTracks)
+    toast(t('songlist_offline_started', { count: onlineTracks.length }))
   }
 
-  useEffect(() => {
-    void getListPrevSelectId().then((id) => {
-      setActiveList(id)
-    })
-  }, [])
+  return (
+    <View style={styles.actions}>
+      <SpringPressable accessibilityRole="button" accessibilityLabel={t('play_all')} style={styles.main}
+        contentStyle={[pill, { backgroundColor: accent }]} onPress={() => { void playList(id, 0) }}>
+        <MaterialIcons name="play-arrow" size={21} color={primaryText} />
+        <Text numberOfLines={1} adjustsFontSizeToFit size={15} color={primaryText} style={styles.label}>{t('play_all')}</Text>
+      </SpringPressable>
+      <SpringPressable accessibilityRole="button" accessibilityLabel={t('play_shuffle')} style={styles.main}
+        contentStyle={pill} onPress={shuffle}>
+        <Icon name="list-random" rawSize={16} color={accent} />
+        <Text numberOfLines={1} adjustsFontSizeToFit size={15} color={accent} style={styles.label}>{t('play_shuffle')}</Text>
+      </SpringPressable>
+      {listId == id && <SpringPressable accessibilityRole="button" accessibilityLabel={t('locate_current')}
+        contentStyle={[pill, styles.compact]} onPress={() => { global.app_event.jumpListPosition() }}>
+        <MaterialIcons name="explore" size={19} color={accent} />
+      </SpringPressable>}
+      {onlineTracks.length > 0 && <SpringPressable accessibilityRole="button" accessibilityLabel={t('offline_download_all')}
+        contentStyle={[pill, styles.compact]} onPress={download}>
+        <MaterialIcons name="download-for-offline" size={21} color={accent} />
+      </SpringPressable>}
+    </View>
+  )
+}
+
+export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, onScrollToTop }, ref) => {
+  const t = useI18n()
+  const { theme, radii } = useGlassColors()
+  const wide = useHorizontalMode()
+  const id = useActiveListId()
+  const fetching = useListFetching(id)
+  const [love, ...playlists] = useMyList()
+  const current = playlists.find(list => list.id == id)
+  const tracks = useMusicList(id)
+  const { art } = usePlaylistCover(id, tracks[0])
+  const editor = useRef<ListNameEditType>(null)
+  const [visible, setVisible] = useState(true)
+  const title = id == LIST_IDS.TEMP ? listState.tempListMeta.name ?? t('list_name_temp') : current?.name ?? love.name
+
+  useImperativeHandle(ref, () => ({ setVisibleBar: setVisible }), [])
 
   return (
-    <TouchableOpacity onPress={showList} onLongPress={onScrollToTop} style={{ ...styles.currentList, opacity: visibleBar ? 1 : 0, borderBottomColor: theme['c-border-background'] }}>
-      <Icon style={styles.currentListIcon} color={theme['c-button-font']} name="chevron-right" size={12} />
-      { fetching ? <Loading color={theme['c-button-font']} style={styles.loading} /> : null }
-      <Text style={styles.currentListText} numberOfLines={1} color={theme['c-button-font']}>{currentListName}</Text>
-      <TouchableOpacity style={styles.currentListBtns} onPress={onShowSearchBar}>
-        <Icon color={theme['c-button-font']} name="search-2" />
-      </TouchableOpacity>
-    </TouchableOpacity>
+    <>
+      <View pointerEvents={visible ? 'auto' : 'none'} style={[styles.wrap, !visible && styles.hidden]}>
+        <SpringPressable accessibilityRole="button" accessibilityLabel={t('library_more')} style={styles.main}
+          contentStyle={styles.selector} onPress={() => { global.app_event.changeLoveListVisible(true) }} onLongPress={onScrollToTop}>
+          <Image url={art} style={[styles.art, wide && styles.small, { borderRadius: radii.art }]} />
+          <View style={styles.main}>
+            <View style={styles.line}>
+              <Text numberOfLines={1} size={19} style={styles.title}>{title}</Text>
+              {fetching ? <Loading color={theme['c-primary']} /> : <MaterialIcons name="keyboard-arrow-down" size={18} color={theme['c-600']} />}
+            </View>
+            <Text size={13} numberOfLines={1} color={theme['c-650']}>{t('library_count', { n: tracks.length })}</Text>
+          </View>
+        </SpringPressable>
+        {current && <SpringPressable accessibilityRole="button" accessibilityLabel={t('library_edit')} contentStyle={styles.action}
+          onPress={() => { editor.current?.show(current) }}>
+          <MaterialIcons name="edit" size={19} color={theme['c-primary']} />
+        </SpringPressable>}
+        <SpringPressable accessibilityRole="button" accessibilityLabel={t('nav_search')} contentStyle={styles.action} onPress={onShowSearchBar}>
+          <MaterialIcons name="search" size={23} color={theme['c-primary']} />
+        </SpringPressable>
+        <ListNameEdit ref={editor} />
+      </View>
+      {visible && tracks.length > 0 && <Actions id={id} tracks={tracks} />}
+    </>
   )
 })
 
-
-const styles = createStyle({
-  currentList: {
-    flexDirection: 'row',
-    paddingRight: 2,
-    height: 36,
-    alignItems: 'center',
-    borderBottomWidth: BorderWidths.normal,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-  },
-  currentListIcon: {
-    paddingLeft: 15,
-    paddingRight: 10,
-    // paddingTop: 10,
-    // paddingBottom: 0,
-  },
-  currentListText: {
-    flex: 1,
-    // minWidth: 70,
-    // paddingLeft: 10,
-    paddingRight: 10,
-    // paddingTop: 10,
-    // paddingBottom: 10,
-  },
-  loading: {
-    marginRight: 5,
-  },
-  currentListBtns: {
-    width: 46,
-    justifyContent: 'center',
-    alignItems: 'center',
-    height: '100%',
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-  },
+const styles = StyleSheet.create({
+  wrap: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 15, paddingTop: 6, paddingBottom: 12 },
+  main: { flex: 1, minWidth: 0, gap: 4 },
+  hidden: { opacity: 0 },
+  selector: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  art: { width: 62, height: 62 },
+  small: { width: 44, height: 44 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  title: { fontWeight: '700', flexShrink: 1 },
+  action: { width: 42, height: 48, alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingBottom: 8 },
+  pill: { height: 40, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  label: { fontWeight: '600', flexShrink: 1 },
+  compact: { width: 40 },
 })

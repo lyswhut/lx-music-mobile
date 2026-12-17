@@ -1,45 +1,16 @@
-import { useRef, forwardRef, useImperativeHandle } from 'react'
-import { type ListInfoItem } from '@/store/songlist/state'
-// import LoadingMask, { LoadingMaskType } from '@/components/common/LoadingMask'
-import List, { type ListProps, type ListType, type Status } from './List'
+import { forwardRef } from 'react'
 import { navigations } from '@/navigation'
 import commonState from '@/store/common/state'
+import { type ListInfoItem } from '@/store/songlist/state'
+import List, { type ListProps, type ListType } from './List'
 
-export interface SonglistProps {
-  onRefresh: ListProps['onRefresh']
-  onLoadMore: ListProps['onLoadMore']
+export type SonglistProps = Omit<ListProps, 'onOpenDetail'>
+export type SonglistType = ListType
+
+const openDetail = (item: ListInfoItem) => {
+  navigations.pushSonglistDetailScreen(commonState.componentIds.home!, item)
 }
-export interface SonglistType {
-  setList: (list: ListInfoItem[], showSource?: boolean) => void
-  setStatus: (val: Status) => void
-}
 
-export default forwardRef<SonglistType, SonglistProps>(({
-  onRefresh,
-  onLoadMore,
-}, ref) => {
-  const listRef = useRef<ListType>(null)
-  // const loadingMaskRef = useRef<LoadingMaskType>(null)
-
-  useImperativeHandle(ref, () => ({
-    setList(list, showSource) {
-      listRef.current?.setList(list, showSource)
-    },
-    setStatus(val) {
-      listRef.current?.setStatus(val)
-    },
-  }))
-
-  const handleOpenDetail = (item: ListInfoItem, index: number) => {
-    navigations.pushSonglistDetailScreen(commonState.componentIds.home!, item)
-  }
-
-  return (
-    <List
-      ref={listRef}
-      onRefresh={onRefresh}
-      onLoadMore={onLoadMore}
-      onOpenDetail={handleOpenDetail}
-    />
-  )
-})
+export default forwardRef<SonglistType, SonglistProps>((props, ref) => (
+  <List ref={ref} {...props} onOpenDetail={openDetail} />
+))

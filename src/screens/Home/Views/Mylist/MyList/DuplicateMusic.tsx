@@ -47,6 +47,7 @@ const ListItem = memo(({ info, index, onRemove, onPlay, selectedList, onPress }:
   onPress: (info: DuplicateMusicItem) => void
 }) => {
   const theme = useTheme()
+  const t = useI18n()
   const isSelected = selectedList.includes(info)
 
   return (
@@ -68,7 +69,7 @@ const ListItem = memo(({ info, index, onRemove, onPlay, selectedList, onPress }:
         </View>
       </TouchableOpacity>
       <View style={styles.listItemLabel}>
-        <Text style={styles.listItemLabelText} size={13} color={theme['c-300']}>{ info.musicInfo.source }</Text>
+        <Text style={styles.listItemLabelText} size={13} color={theme['c-300']}>{t(`source_${info.musicInfo.source}`)}</Text>
         <Text style={styles.listItemLabelText} size={13} color={theme['c-300']}>{info.musicInfo.interval}</Text>
       </View>
       <View style={styles.listItemBtns}>

@@ -1,5 +1,7 @@
 import { getData, saveData, getAllKeys, removeDataMultiple, saveDataMultiple, removeData, getDataMultiple } from '@/plugins/storage'
 import { DEFAULT_SETTING, LIST_IDS, storageDataPrefix, type NAV_ID_Type } from '@/config/constant'
+import settingState from '@/store/setting/state'
+import { isIkunApi } from '@/store/userApi/state'
 import { throttle } from './common'
 // import { gzip, ungzip } from '@/utils/nativeModules/gzip'
 // import { readFile, writeFile, temporaryDirectoryPath, unlink } from '@/utils/fs'
@@ -106,8 +108,8 @@ const saveListPrevSelectIdThrottle = throttle(() => {
 }, 200)
 export const getListPrevSelectId = async() => {
   // eslint-disable-next-line require-atomic-updates
-  listPrevSelectId ??= await getData(listPrevSelectIdKey) ?? LIST_IDS.DEFAULT
-  return listPrevSelectId || LIST_IDS.DEFAULT
+  listPrevSelectId ??= await getData(listPrevSelectIdKey) ?? LIST_IDS.LOVE
+  return !listPrevSelectId || listPrevSelectId == LIST_IDS.DEFAULT ? LIST_IDS.LOVE : listPrevSelectId
 }
 export const saveListPrevSelectId = (id: string) => {
   listPrevSelectId = id
@@ -226,7 +228,6 @@ export const saveSearchSetting = async(setting: Partial<typeof DEFAULT_SETTING['
   if (!searchSetting) await getSearchSetting()
   let requiredSave = false
   if (setting.source && searchSetting.source != setting.source) requiredSave = true
-  if (setting.type && searchSetting.type != setting.type) requiredSave = true
   if (setting.temp_source && searchSetting.temp_source != setting.temp_source) requiredSave = true
 
   if (!requiredSave) return
@@ -268,7 +269,9 @@ export const saveLeaderboardSetting = async(setting: Partial<typeof DEFAULT_SETT
 }
 
 export const getViewPrevState = async() => {
-  return (await getData<{ id: NAV_ID_Type }>(viewPrevStateKey)) ?? { ...DEFAULT_SETTING.viewPrevState }
+  const previous = await getData<{ id: NAV_ID_Type | 'nav_new' }>(viewPrevStateKey)
+  const id = previous?.id ?? DEFAULT_SETTING.viewPrevState.id
+  return { id: id == 'nav_new' ? 'nav_top' as const : id }
 }
 export const saveViewPrevState = (state: { id: NAV_ID_Type }) => {
   saveViewPrevStateThrottle(state)
@@ -339,17 +342,25 @@ export const removeListMusics = async(ids: string[]): Promise<void> => {
   // delaySaveListScrollPosition(global.lx.listScrollPosition)
 }
 
-export const qualitys = ['128k', '320k', 'flac', 'flac24bit']
+export const qualitys = ['128k', '320k', 'flac', 'flac24bit', 'hires', 'atmos', 'master'] as const
+const musicUrlKey = (musicInfo: LX.Music.MusicInfo, quality: string) => {
+  const apiId = settingState.setting['common.apiSource']
+  const prefix = apiId.startsWith('user_api_') ? `${apiId}_` : ''
+  // Older iKun entries may contain a different platform's fallback URL.
+  const platform = isIkunApi(apiId) ? 'direct_' : ''
+  return `${storageDataPrefix.musicUrl}${prefix}${platform}${musicInfo.id}_${quality}`
+}
 export const hasMusicUrlByMusic = async(musicInfo: LX.Music.MusicInfo) => {
-  return getDataMultiple(qualitys.map(q => `${storageDataPrefix.musicUrl}${musicInfo.id}_${q}`)).then((urls) => {
+  return getDataMultiple(qualitys.map(q => musicUrlKey(musicInfo, q))).then((urls) => {
     return urls.some(([, url]) => !!url)
   })
 }
 export const clearMusicUrlByMusic = async(musicInfo: LX.Music.MusicInfo) => {
-  await removeDataMultiple(qualitys.map(q => `${storageDataPrefix.musicUrl}${musicInfo.id}_${q}`))
+  await removeDataMultiple(qualitys.map(q => musicUrlKey(musicInfo, q)))
 }
-export const getMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality) => getData<string>(`${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`).then((url) => url ?? '')
-export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string) => saveData(`${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`, url)
+export const getMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality) => getData<string>(musicUrlKey(musicInfo, type)).then((url) => url ?? '')
+export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string) => saveData(musicUrlKey(musicInfo, type), url)
+export const removeMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality) => removeData(musicUrlKey(musicInfo, type))
 export const clearMusicUrl = async(keys?: string[]) => {
   if (!keys) keys = (await getAllKeys()).filter(key => key.startsWith(storageDataPrefix.musicUrl))
   await removeDataMultiple(keys)

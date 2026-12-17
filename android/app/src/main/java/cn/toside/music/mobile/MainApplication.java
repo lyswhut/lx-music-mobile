@@ -9,11 +9,16 @@ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint;
 import com.reactnativenavigation.react.NavigationReactNativeHost;
 import java.util.List;
 
+import cn.toside.music.mobile.audiofx.AudioDevicePackage;
+import cn.toside.music.mobile.audiofx.AudioFxPackage;
 import cn.toside.music.mobile.cache.CachePackage;
 import cn.toside.music.mobile.crypto.CryptoPackage;
 import cn.toside.music.mobile.lyric.LyricPackage;
+import cn.toside.music.mobile.lyric.StatusBarLyricPackage;
+import cn.toside.music.mobile.system.SystemEntryPackage;
 import cn.toside.music.mobile.userApi.UserApiPackage;
 import cn.toside.music.mobile.utils.UtilsPackage;
+import cn.toside.music.mobile.widget.WidgetPackage;
 
 public class MainApplication extends NavigationApplication {
 
@@ -33,6 +38,11 @@ public class MainApplication extends NavigationApplication {
           packages.add(new CachePackage());
           packages.add(new LyricPackage());
           packages.add(new UtilsPackage());
+          packages.add(new AudioFxPackage());
+          packages.add(new AudioDevicePackage());
+          packages.add(new WidgetPackage());
+          packages.add(new SystemEntryPackage());
+          packages.add(new StatusBarLyricPackage());
           packages.add(new CryptoPackage());
           packages.add(new UserApiPackage());
           return packages;

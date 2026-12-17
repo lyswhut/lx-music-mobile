@@ -46,6 +46,7 @@ import com.facebook.react.bridge.WritableArray;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.bridge.WritableNativeArray;
 import com.facebook.react.uimanager.UIManagerHelper;
+import com.reactnativenavigation.NavigationActivity;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -252,8 +253,12 @@ public class UtilsModule extends ReactContextBaseJavaModule {
   @ReactMethod
   public void reloadAccount() {
     ReactApplication app = (ReactApplication) reactContext.getApplicationContext();
-    reactContext.runOnUiQueueThread(() ->
-        app.getReactNativeHost().getReactInstanceManager().recreateReactContextInBackground());
+    reactContext.runOnUiQueueThread(() -> {
+      // Detach the old screens before React reattaches roots to the new account.
+      Activity activity = reactContext.getCurrentActivity();
+      if (activity instanceof NavigationActivity) ((NavigationActivity) activity).onReload();
+      app.getReactNativeHost().getReactInstanceManager().recreateReactContextInBackground();
+    });
   }
 
   @Override

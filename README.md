@@ -1,8 +1,100 @@
-# YunTone · 云商音乐
+<p align="center">
+  <img src="android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="88" alt="云商音乐图标">
+</p>
 
-YunTone 改自 [LX Music 移动版（洛雪音乐）](https://github.com/lyswhut/lx-music-mobile)，是基于 React Native 的独立衍生项目。感谢 LX Music 作者及社区贡献者。
+<h1 align="center">YunTone · 云商音乐</h1>
 
-**本项目不内置播放音源，不提供音源脚本、下载地址或密钥。**
+<p align="center">发现新歌，整理歌单，回听那些差点忘掉的收藏。</p>
+
+<p align="center">
+  <a href="#界面演示">界面演示</a> ·
+  <a href="#开始使用">开始使用</a> ·
+  <a href="#构建与安装">构建与安装</a> ·
+  <a href="#项目协议">项目协议</a>
+</p>
+
+**YunTone 改自 [LX Music 移动版（洛雪音乐）](https://github.com/lyswhut/lx-music-mobile)**，在其基础上重新设计了首页、资料库和播放页，并增加了 iOS 适配。项目独立维护，感谢 LX Music 作者及社区贡献者。
+
+> **本项目不内置播放音源。** 仓库和安装包均不提供音源脚本、获取链接或密钥。搜索结果和榜单只展示歌曲信息，在线播放需要自行配置有权使用的音源。
+
+## 界面演示
+
+<p align="center">
+  <img src="doc/images/yuntone-daily.gif" width="42%" alt="从首页进入每日推荐，查看曲目和歌曲菜单">
+  &nbsp;&nbsp;
+  <img src="doc/images/yuntone-player.gif" width="42%" alt="从播放页查看可用音质，在封面与逐行歌词之间切换">
+</p>
+
+<p align="center"><sub>Android 实录 · 左侧为每日推荐与歌曲菜单，右侧为音质与歌词。可用音质取决于曲目和播放来源。</sub></p>
+
+## 可以做什么
+
+| 页面 | 常用操作 |
+| --- | --- |
+| 首页 | 看每日推荐、最近播放和新歌，按自己的习惯调整栏目顺序。 |
+| 排行榜与搜索 | 按榜单找歌，搜索歌曲、歌手、专辑和歌单。 |
+| 资料库 | 导入网易云音乐或 QQ 音乐歌单，整理收藏、已下载歌曲和最近播放记录。 |
+| 智能歌单 | 根据本机听歌记录找回久未播放的收藏，查看常听却没收藏的歌曲。 |
+| 播放页 | 切换封面与歌词，调整歌词时间，选取歌词生成分享海报。 |
+
+## 开始使用
+
+1. 打开 **资料库**，点右上角设置按钮，进入 **音源管理**。
+2. 选择 **自定义源管理 → 导入**，从本地导入自己信任的 `.js` 脚本，或使用自己的在线地址。
+3. 返回音源管理，选中刚导入的项目。看到 **初始化成功** 后再尝试播放。
+
+导入歌单只会读取曲目信息。第三方脚本能发起网络请求，请先核对来源和权限，不要把脚本、访问密钥或个人配置提交到仓库。
+
+首页天气开启自动定位时，会通过 ipwho.is 或 GeoJS 根据网络出口 IP 估算城市，再向 Open-Meteo 请求天气。
+
+## 构建与安装
+
+### iOS · 实验性支持
+
+最低系统版本为 iOS 14。桌面歌词、状态栏歌词和均衡器等 Android 专属功能在 iOS 上不可用。
+
+1. 在自己的仓库启用 GitHub Actions，打开 [iOS IPA 工作流](https://github.com/fantarunning/yuntone/actions/workflows/ios-build.yml)，选择 **Run workflow**。使用 GitHub 托管环境时选 `macos-15`。
+2. 构建成功后，登录 GitHub，在该次运行的 **Artifacts** 中下载 `yuntone-unsigned.ipa`。
+3. 这是面向真机的未签名 Release 包，安装到 iPhone 前需自行签名。Apple 账号和签名证书无需上传到仓库。
+
+<details>
+<summary>在 Mac 上用 Xcode 调试</summary>
+
+准备 Node.js 20、Xcode 16.2 和 CocoaPods。在仓库根目录运行
+
+```sh
+npm ci
+(cd ios && pod install)
+open ios/LxMusicMobile.xcworkspace
+```
+
+选择 `LxMusicMobile` scheme。调试真机时，在 Signing & Capabilities 选择自己的开发团队，并配置可用的 Bundle Identifier。Debug 模式需在项目根目录运行 `npm start`。
+
+</details>
+
+### Android
+
+开发环境使用 Node.js 20、JDK 17、Android SDK Platform 36、Build Tools 35.0.0 和 NDK 26.1.10909125。配置好 `JAVA_HOME`、`ANDROID_HOME` 后，在项目根目录安装依赖并启动 Metro。
+
+```sh
+npm ci
+npm start
+```
+
+连接测试设备或启动模拟器，在另一个终端执行以下命令。示例使用仓库自带的调试证书，仅供本地调试。
+
+```sh
+cd android
+./gradlew :app:installDebug -PMYAPP_UPLOAD_STORE_FILE=debug.keystore -PMYAPP_UPLOAD_STORE_PASSWORD=android -PMYAPP_UPLOAD_KEY_ALIAS=androiddebugkey -PMYAPP_UPLOAD_KEY_PASSWORD=android
+```
+
+Windows PowerShell 下将 `./gradlew` 换成 `.\gradlew.bat`。发布时请使用自己的签名文件，在本地 `android/keystore.properties` 配置 `storeFile`、`storePassword`、`keyAlias`、`keyPassword`，再执行 `:app:assembleRelease`。APK 输出到 `android/app/build/outputs/apk/release/`。
+
+## 来源与许可
+
+- 上游项目为 [lyswhut/lx-music-mobile](https://github.com/lyswhut/lx-music-mobile)，本仓库保留原提交历史、[LICENSE](LICENSE) 和下方原项目协议。
+- 界面所用第三方资源的许可见 [AndroidLiquidGlass 与 Material Icons](android/app/src/main/assets/licenses/)。
+- 请尊重音乐版权，支持正版。
 
 ## 项目协议
 

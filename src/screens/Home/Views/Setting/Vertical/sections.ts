@@ -189,7 +189,10 @@ export const buildDirectory = (t: I18n['t'], sourceNames: string[] = []): Direct
       icon: 'refresh',
       tint: '#6264CE',
       hint: t('version_label_current_ver') + process.versions.app,
-      keywords: labels('setting_version_show_ver_modal', 'version_label_latest_ver', 'version_label_change_log', 'version_label_history'),
+      keywords: [
+        ...androidLabels('version_btn_check', 'version_btn_download', 'version_btn_update'),
+        ...labels('setting_version_show_ver_modal', 'version_label_latest_ver', 'version_label_change_log', 'version_label_history'),
+      ],
     },
     about: {
       icon: 'info-outline',

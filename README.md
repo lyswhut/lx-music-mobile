@@ -43,6 +43,8 @@
 
 同步默认关闭。开启后会合并两端歌单，首次同步采用云端设置，随后自动同步各自的变更。关闭后仅保留本机修改，已上传的数据仍留在云端。音源脚本、个人密钥、本地音乐文件及离线下载不随资料库同步。
 
+Android 开发版从 1.9.6 起会在启动时检查更新。有新版时可在公告里点 **下载更新**，也可到 **设置 → 软件更新 → 检查更新** 手动查看。首次安装可能要允许云商音乐安装应用，然后回到公告点 **安装**。
+
 ### 手动导入音源
 
 1. 打开 **资料库**，点右上角设置按钮，进入 **音源管理**。
@@ -95,6 +97,8 @@ cd android
 ```
 
 Windows PowerShell 下将 `./gradlew` 换成 `.\gradlew.bat`。发布时请使用自己的签名文件，在本地 `android/keystore.properties` 配置 `storeFile`、`storePassword`、`keyAlias`、`keyPassword`，再执行 `:app:assembleRelease`。APK 输出到 `android/app/build/outputs/apk/release/`。
+
+Android 开发版发新包时，同时递增 `package.json` 的 `version` 和 `versionCode`，沿用原签名。先在更新站点的 `/yuntone/` 路径发布各架构的 `yuntone-v<版本>-<ABI>.apk`，再将版本号、公告和每个 APK 的小写 SHA-256 写入 [publish/android.json](publish/android.json)，发布到同一路径。客户端会校验下载文件后再调起系统安装。
 
 ## 来源与许可
 

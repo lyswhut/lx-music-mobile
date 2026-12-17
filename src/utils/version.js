@@ -1,17 +1,11 @@
+import { Platform } from 'react-native'
 import { httpGet } from '@/utils/request'
 import { homepage, name } from '../../package.json'
-import { downloadFile, stopDownload, temporaryDirectoryPath } from '@/utils/fs'
+import { downloadFile, hash, temporaryDirectoryPath } from '@/utils/fs'
 import { getSupportedAbis, installApk } from '@/utils/nativeModules/utils'
 import { APP_PROVIDER_NAME } from '@/config/constant'
 
-const abis = [
-  'arm64-v8a',
-  'armeabi-v7a',
-  'x86_64',
-  'x86',
-  'universal',
-]
-
+const androidBase = 'https://comic.fenda.cc/yuntone'
 const repo = homepage.slice('https://github.com/'.length)
 const address = [
   'https://raw.githubusercontent.com/' + repo + '/master/publish/version.json',
@@ -41,6 +35,15 @@ const getDirectInfo = async(url) => {
 }
 
 export const getVersionInfo = async(index = 0) => {
+  if (Platform.OS == 'android') {
+    const { version, desc, sha256 } = await getDirectInfo(androidBase + '/android.json')
+    if (typeof version != 'string' || !/^\d+\.\d+\.\d+$/.test(version) || typeof desc != 'string') {
+      throw new Error('无效的更新公告')
+    }
+    const abi = (await getSupportedAbis()).find(abi => sha256?.[abi])
+    if (!abi || !/^[a-f0-9]{64}$/.test(sha256[abi])) throw new Error('没有匹配的安装包')
+    return { version, desc, apk: { abi, sha256: sha256[abi] } }
+  }
   return getDirectInfo(address[index]).catch(async(err) => {
     index++
     if (index >= address.length) throw err
@@ -48,51 +51,26 @@ export const getVersionInfo = async(index = 0) => {
   })
 }
 
-const getTargetAbi = async() => {
-  const supportedAbis = await getSupportedAbis()
-  for (const abi of abis) {
-    if (supportedAbis.includes(abi)) return abi
-  }
-  return abis[abis.length - 1]
-}
-let downloadJobId = null
-const noop = (total, download) => {}
-let apkSavePath
+const savePath = temporaryDirectoryPath + '/' + name + '.apk'
 
-export const downloadNewVersion = async(version, onDownload = noop) => {
-  const abi = await getTargetAbi()
-  const url = `${homepage}/releases/download/v${version}/${name}-v${version}-${abi}.apk`
-  const savePath = temporaryDirectoryPath + '/' + name + '.apk'
-
-  if (downloadJobId) stopDownload(downloadJobId)
-
-  const { jobId, promise } = downloadFile(url, savePath, {
+export const downloadNewVersion = async(release, onDownload) => {
+  const { version, apk } = release
+  const url = `${androidBase}/${name}-v${version}-${apk.abi}.apk`
+  const { promise } = downloadFile(url, savePath, {
     progressInterval: 500,
     connectionTimeout: 20000,
     readTimeout: 30000,
-    begin({ statusCode, contentLength }) {
+    begin({ contentLength }) {
       onDownload(contentLength, 0)
-      // switch (statusCode) {
-      //   case 200:
-      //   case 206:
-      //     break
-      //   default:
-      //     onDownload(null, contentLength, 0)
-      //     break
-      // }
     },
     progress({ contentLength, bytesWritten }) {
       onDownload(contentLength, bytesWritten)
     },
   })
-  downloadJobId = jobId
-  return promise.then(() => {
-    apkSavePath = savePath
-    return updateApp()
-  })
+  const { statusCode, bytesWritten } = await promise
+  if (statusCode != 200 || !bytesWritten || await hash(savePath, 'sha256') != apk.sha256) {
+    throw new Error('安装包校验失败')
+  }
 }
 
-export const updateApp = async() => {
-  if (!apkSavePath) throw new Error('apk Save Path is null')
-  await installApk(apkSavePath, APP_PROVIDER_NAME)
-}
+export const updateApp = () => installApk(savePath, APP_PROVIDER_NAME)

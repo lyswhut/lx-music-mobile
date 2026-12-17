@@ -1,15 +1,29 @@
+import { Image, NativeModules, Platform } from 'react-native'
 import TrackPlayer, { State } from 'react-native-track-player'
 import BackgroundTimer from 'react-native-background-timer'
 import { defaultUrl } from '@/config'
 // import { action as playerAction } from '@/store/modules/player'
 import settingState from '@/store/setting/state'
 import playerState from '@/store/player/state'
+import { getDuration, getPlaybackState, getPosition, removeTracks } from './utils'
 
-
-const list: LX.Player.Track[] = []
 
 const defaultUserAgent = 'Mozilla/5.0 (Linux; Android 10; Pixel 3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Mobile Safari/537.36'
 const httpRxp = /^(https?:\/\/.+|\/.+)/
+
+// Swift 的 MediaURL 只把 file:// 字符串识别为本地文件。
+export const resolveMediaUrl = (url: string) => {
+  if (Platform.OS != 'ios') return url
+  const isFileUri = url.startsWith('file://')
+  if (!isFileUri && !url.startsWith('/')) return url
+  const path = isFileUri ? url.slice(7) : url
+  const encoded = path.split('/').map(encodeURIComponent).join('/')
+  // 文件 URL 中已有的转义保留，裸路径中的 % 则属于文件名。
+  return 'file://' + (isFileUri ? encoded.replace(/%25([\da-f]{2})/gi, '%$1') : encoded)
+}
+
+const resolveArtwork = (artwork: string | number) =>
+  Image.resolveAssetSource(typeof artwork == 'string' ? { uri: resolveMediaUrl(artwork) } : artwork)
 
 export const state = {
   isPlaying: false,
@@ -44,7 +58,9 @@ const buildTracks = (musicInfo: LX.Player.PlayMusic, url?: LX.Player.Track['url'
   const track = [] as LX.Player.Track[]
   const isShowNotificationImage = settingState.setting['player.isShowNotificationImage']
   const album = mInfo.album || undefined
-  const artwork = isShowNotificationImage && mInfo.pic && httpRxp.test(mInfo.pic) ? mInfo.pic : undefined
+  const artwork = isShowNotificationImage && mInfo.pic && (httpRxp.test(mInfo.pic) || (Platform.OS == 'ios' && mInfo.pic.startsWith('file://')))
+    ? resolveMediaUrl(mInfo.pic)
+    : undefined
   const lyric = getCurrentFullLyric(mInfo.id)
   if (url) {
     track.push({
@@ -60,6 +76,8 @@ const buildTracks = (musicInfo: LX.Player.PlayMusic, url?: LX.Player.Track['url'
       // original: { ...musicInfo },
       duration,
     })
+    // iOS 用队列自然播完事件切歌，真曲后面不再追加静音轨。
+    if (Platform.OS == 'ios') return track
   }
   track.push({
     id: `${mInfo.id}__//${Math.random()}__//default`,
@@ -110,18 +128,24 @@ const buildTracks = (musicInfo: LX.Player.PlayMusic, url?: LX.Player.Track['url'
 export const isTempTrack = (trackId: string) => /\/\/default$/.test(trackId)
 
 
-export const getCurrentTrackId = async() => {
-  const currentTrackIndex = await TrackPlayer.getCurrentTrack()
-  return list[currentTrackIndex]?.id
-}
 export const getCurrentTrack = async() => {
-  const currentTrackIndex = await TrackPlayer.getCurrentTrack()
-  return list[currentTrackIndex]
+  // Android returns null when the native queue is empty, despite the JS declaration.
+  const index: number | null = await TrackPlayer.getCurrentTrack()
+  if (index == null || index < 0) return null
+  return await TrackPlayer.getTrack(index) as LX.Player.Track | null
+}
+export const getCurrentTrackId = async() => (await getCurrentTrack())?.id
+
+export const getCurrentPlayback = async(musicId: string) => {
+  const [track, time, playback] = await Promise.all([getCurrentTrack(), getPosition(), getPlaybackState()])
+  if (track?.musicId != musicId || isTempTrack(track.id as string) || typeof track.url != 'string') return null
+  // Android reports Buffering when playWhenReady is true and Connecting when paused.
+  return { url: track.url, time, shouldPlay: playback == State.Playing || playback == State.Buffering }
 }
 
 export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: boolean, force = false) => {
   if (!force && isPlay == state.isPlaying) {
-    const duration = await TrackPlayer.getDuration()
+    const duration = await getDuration()
     if (state.prevDuration != duration) {
       state.prevDuration = duration
       const trackInfo = await getCurrentTrack()
@@ -130,7 +154,7 @@ export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: bool
       }
     }
   } else {
-    const [duration, trackInfo] = await Promise.all([TrackPlayer.getDuration(), getCurrentTrack()])
+    const [duration, trackInfo] = await Promise.all([getDuration(), getCurrentTrack()])
     state.prevDuration = duration
     if (trackInfo && musicInfo) {
       delayUpdateMusicInfo(musicInfo)
@@ -140,27 +164,31 @@ export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: bool
 
 export const initTrackInfo = async(musicInfo: LX.Player.PlayMusic, mInfo: LX.Player.MusicInfo) => {
   const tracks = buildTracks(musicInfo)
-  await TrackPlayer.add(tracks).then(() => list.push(...tracks))
+  await TrackPlayer.add(tracks)
   const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
   await TrackPlayer.skip(queue.findIndex(t => t.id == tracks[0].id))
   delayUpdateMusicInfo(mInfo)
 }
 
 
-const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
+const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time: number, shouldPlay: boolean) => {
 // console.log(tracks, time)
-  const tracks = buildTracks(musicInfo, url)
+  const tracks = buildTracks(musicInfo, resolveMediaUrl(url))
   const track = tracks[0]
   // await updateMusicInfo(track)
   const currentTrackIndex = await TrackPlayer.getCurrentTrack()
-  await TrackPlayer.add(tracks).then(() => list.push(...tracks))
+  await TrackPlayer.add(tracks)
   const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
-  await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
+  // iOS 空队列 add 时已经载入首曲，再 skip 会重新加载。
+  if (Platform.OS != 'ios' || currentTrackIndex != null) {
+    await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
+  }
+  if (Platform.OS == 'ios') global.lx.playerTrackId = track.id
 
   if (currentTrackIndex == null) {
     if (!isTempTrack(track.id as string)) {
       if (time) await TrackPlayer.seekTo(time)
-      if (global.lx.restorePlayInfo) {
+      if (!shouldPlay || global.lx.restorePlayInfo != null) {
         await TrackPlayer.pause()
         // let startupAutoPlay = settingState.setting['player.startupAutoPlay']
         global.lx.restorePlayInfo = null
@@ -175,21 +203,21 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time:
     await TrackPlayer.pause()
     if (!isTempTrack(track.id as string)) {
       await TrackPlayer.seekTo(time)
-      await TrackPlayer.play()
+      if (shouldPlay) await TrackPlayer.play()
     }
   }
 
-  if (queue.length > 2) {
-    void TrackPlayer.remove(Array(queue.length - 2).fill(null).map((_, i) => i)).then(() => list.splice(0, list.length - 2))
+  if (queue.length > tracks.length) {
+    await removeTracks(Array(queue.length - tracks.length).fill(null).map((_, i) => i))
   }
 }
 let playPromise = Promise.resolve()
 let actionId = Math.random()
-export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
+export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: number, shouldPlay = true) => {
   const id = actionId = Math.random()
   void playPromise.finally(() => {
-    if (id != actionId) return
-    playPromise = handlePlayMusic(musicInfo, url, time)
+    if (id != actionId || musicInfo !== playerState.playMusicInfo.musicInfo) return
+    playPromise = handlePlayMusic(musicInfo, url, time, shouldPlay)
   })
 }
 
@@ -210,7 +238,7 @@ const updateMetaInfo = async(mInfo: LX.Player.MusicInfo) => {
   //   duration = global.playInfo.duration || 0
   // }
   // console.log('+++++updateMetaInfo+++++', mInfo.name)
-  state.isPlaying = await TrackPlayer.getState() == State.Playing
+  state.isPlaying = await getPlaybackState() == State.Playing
   let artwork = isShowNotificationImage ? mInfo.pic ?? prevArtwork : undefined
   if (mInfo.pic) prevArtwork = mInfo.pic
   let title: string
@@ -222,14 +250,20 @@ const updateMetaInfo = async(mInfo: LX.Player.MusicInfo) => {
     title = playerState.lastLyric
     artist = `${mInfo.name}${mInfo.singer ? ` - ${mInfo.singer}` : ''}`
   }
-  await TrackPlayer.updateNowPlayingMetadata({
+  const metadata = {
     title,
     artist,
     album: mInfo.album ?? undefined,
-    artwork,
     duration: state.prevDuration || 0,
     lyric: getCurrentFullLyric(mInfo.id),
-  }, state.isPlaying)
+  }
+  if (Platform.OS == 'ios') {
+    const resolvedMetadata = artwork ? { ...metadata, artwork: resolveArtwork(artwork) } : metadata
+    // Swift 只接收 metadata，更新后不会 resolve，等待会阻塞后续切歌。
+    void NativeModules.TrackPlayerModule?.updateNowPlayingMetadata?.(resolvedMetadata)
+    return
+  }
+  await TrackPlayer.updateNowPlayingMetadata({ ...metadata, artwork }, state.isPlaying)
 }
 
 

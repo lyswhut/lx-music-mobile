@@ -1,11 +1,13 @@
 {
-  "name": "lx-music-mobile",
-  "version": "1.9.4",
-  "versionCode": 81,
+  "name": "yuntone",
+  "version": "1.9.6",
+  "versionCode": 83,
   "private": true,
   "scripts": {
     "dev": "react-native run-android --active-arch-only",
     "ios": "react-native run-ios",
+    "bundle-ios": "react-native bundle --platform ios --dev false --entry-file index.js --bundle-output ios/main.jsbundle --assets-dest ios",
+    "build-test:ios": "react-native bundle --platform ios --dev true --entry-file index.js --bundle-output ios/main.jsbundle --assets-dest ios",
     "start": "react-native start",
     "sc": "react-native start --reset-cache",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
@@ -28,7 +30,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lyswhut/lx-music-mobile.git"
+    "url": "git+https://github.com/fantarunning/yuntone.git"
   },
   "keywords": [
     "music-player",
@@ -40,9 +42,9 @@
   },
   "license": "Apache-2.0",
   "bugs": {
-    "url": "https://github.com/lyswhut/lx-music-mobile/issues"
+    "url": "https://github.com/fantarunning/yuntone/issues"
   },
-  "homepage": "https://github.com/lyswhut/lx-music-mobile#readme",
+  "homepage": "https://github.com/fantarunning/yuntone",
   "dependencies": {
     "@craftzdog/react-native-buffer": "^6.1.2",
     "@react-native-async-storage/async-storage": "~2.1.2",

@@ -1,137 +1,77 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
+import type { ImageSourcePropType } from 'react-native'
 import { getUserTheme, saveUserTheme } from '@/utils/data'
-import themes from '@/theme/themes/themes'
+import { privateStorageDirectoryPath } from '@/utils/fs'
 import settingState from '@/store/setting/state'
 import themeState from '@/store/theme/state'
-import { isUrl } from '@/utils'
-import { privateStorageDirectoryPath } from '@/utils/fs'
-import { type ImageSourcePropType } from 'react-native'
+import themes, { ACCENT_PRESETS, createAccentTheme, createActiveTheme, migrateLegacyThemeId, type ThemeAppearance } from './themes'
 
-export const BG_IMAGES = {
-  'china_ink.jpg': require('./images/china_ink.jpg') as ImageSourcePropType,
-  'jqbg.jpg': require('./images/jqbg.jpg') as ImageSourcePropType,
-  'landingMoon.png': require('./images/landingMoon2.png') as ImageSourcePropType,
-  'myzcbg.jpg': require('./images/myzcbg.jpg') as ImageSourcePropType,
-  'xnkl.png': require('./images/xnkl.png') as ImageSourcePropType,
-} as const
+export { default, themes, ACCENT_PRESETS, migrateLegacyThemeId, type ThemeAccentId, type ThemeAppearance } from './themes'
+export type LocalTheme = typeof themes[number]
 
+// Kept for the legacy theme picker. No artwork is bundled or loaded.
+export const BG_IMAGES: Record<string, ImageSourcePropType | undefined> = {}
 
-let userThemes: LX.Theme[]
-export const getAllThemes = async() => {
-  // eslint-disable-next-line require-atomic-updates
-  userThemes ??= await getUserTheme()
-  return {
-    themes,
-    userThemes,
-    dataPath: privateStorageDirectoryPath + '/theme_images',
-  }
-}
+let userThemes: Promise<LX.Theme[]> | undefined
+const loadUserThemes = async() => userThemes ??= getUserTheme()
+
+export const getAllThemes = async() => ({
+  themes,
+  userThemes: await loadUserThemes(),
+  dataPath: privateStorageDirectoryPath + '/theme_images',
+})
 
 export const saveTheme = async(theme: LX.Theme) => {
-  const targetTheme = userThemes.find(t => t.id === theme.id)
-  if (targetTheme) Object.assign(targetTheme, theme)
-  else userThemes.push(theme)
-  await saveUserTheme(userThemes)
+  const list = await loadUserThemes()
+  const target = list.find(t => t.id == theme.id)
+  if (target) Object.assign(target, theme)
+  else list.push(theme)
+  await saveUserTheme(list)
 }
 
 export const removeTheme = async(id: string) => {
-  const index = userThemes.findIndex(t => t.id === id)
+  const list = await loadUserThemes()
+  const index = list.findIndex(t => t.id == id)
   if (index < 0) return
-  userThemes.splice(index, 1)
-  await saveUserTheme(userThemes)
+  list.splice(index, 1)
+  await saveUserTheme(list)
 }
 
-export type LocalTheme = typeof themes[number]
-type ColorsKey = keyof LX.Theme['config']['themeColors']
-type ExtInfoKey = keyof LX.Theme['config']['extInfo']
-const varColorRxp = /^var\((.+)\)$/
-export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
-  let bgImg: ImageSourcePropType | undefined
-  if (theme.isCustom) {
-    if (theme.config.extInfo['bg-image']) {
-      theme.config.extInfo['bg-image'] =
-        isUrl(theme.config.extInfo['bg-image'])
-          ? theme.config.extInfo['bg-image']
-          : `${privateStorageDirectoryPath}/theme_images/${theme.config.extInfo['bg-image']}`
-    }
-  } else {
-    const extInfo = (theme as LocalTheme).config.extInfo
-    if (extInfo['bg-image']) {
-      if (!theme.isDark || !settingState.setting['theme.hideBgDark']) bgImg = BG_IMAGES[extInfo['bg-image']]
-    }
-  }
+// Older backups are merged as primitive values, including null.
+const storedId = () => {
+  const id = settingState.setting['theme.id']
+  return typeof id == 'string' ? id : 'liquid'
+}
 
-  theme.config.extInfo = { ...theme.config.extInfo }
+export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme =>
+  createActiveTheme(theme, settingState.setting['theme.oledBlack'])
 
-  for (const [k, v] of Object.entries(theme.config.extInfo) as Array<[ExtInfoKey, LX.Theme['config']['extInfo'][ExtInfoKey]]>) {
-    if (!v.startsWith('var(')) continue
-    theme.config.extInfo[k] = theme.config.themeColors[v.replace(varColorRxp, '$1') as ColorsKey]
-  }
-
+export const getThemeAppearance = (): Required<ThemeAppearance> => {
+  const setting = settingState.setting
+  const id = storedId()
+  const legacy = migrateLegacyThemeId(id)
+  const savedMode = setting['theme.mode']
+  const mode = savedMode == 'dark' || savedMode == 'light' ? savedMode : 'system'
+  const savedAccent = setting['theme.accent']
+  const accent = savedAccent == 'cover' || ACCENT_PRESETS.some(p => p.id == savedAccent) ? savedAccent : 'crimson'
+  const useLegacy = !id.startsWith('accent_') && mode == 'system' && accent == 'crimson'
   return {
-    id: theme.id,
-    name: theme.name,
-    isDark: theme.isDark,
-    ...theme.config.themeColors,
-    ...theme.config.extInfo,
-    'c-font': theme.config.themeColors['c-850'],
-    'c-font-label': theme.config.themeColors['c-450'],
-    'c-primary-font': theme.config.themeColors['c-primary'],
-    'c-primary-font-hover': theme.config.themeColors['c-primary-alpha-300'],
-    'c-primary-font-active': theme.config.themeColors['c-primary-dark-100-alpha-200'],
-    'c-primary-background': theme.config.themeColors['c-primary-light-400-alpha-700'],
-    'c-primary-background-hover': theme.config.themeColors['c-primary-light-300-alpha-800'],
-    'c-primary-background-active': theme.config.themeColors['c-primary-light-100-alpha-800'],
-    'c-primary-input-background': theme.config.themeColors['c-primary-light-400-alpha-700'],
-    'c-button-font': theme.config.themeColors['c-primary-alpha-100'],
-    'c-button-font-selected': theme.config.themeColors['c-primary-dark-100-alpha-100'],
-    'c-button-background': theme.config.themeColors['c-primary-light-400-alpha-700'],
-    'c-button-background-selected': theme.config.themeColors['c-primary-alpha-600'],
-    'c-button-background-hover': theme.config.themeColors['c-primary-light-300-alpha-600'],
-    'c-button-background-active': theme.config.themeColors['c-primary-light-100-alpha-600'],
-    'c-list-header-border-bottom': theme.config.themeColors['c-primary-alpha-900'],
-    'c-content-background': theme.config.themeColors['c-primary-light-1000'],
-    'c-border-background': theme.config.themeColors['c-primary-light-100-alpha-700'],
-    'bg-image': bgImg,
-  } as const
+    mode: useLegacy && !setting['common.isAutoTheme'] ? legacy.mode ?? 'system' : mode,
+    accent: useLegacy ? legacy.accent ?? 'crimson' : accent,
+    oledBlack: setting['theme.oledBlack'],
+  }
 }
 
+export const getAppearanceTheme = () => {
+  const { mode, accent } = getThemeAppearance()
+  const dark = mode == 'system' ? themeState.shouldUseDarkColors : mode == 'dark'
+  return createAccentTheme(accent, dark, themeState.coverAccentColor)
+}
 
-// const copyTheme = (theme: LX.Theme): LX.Theme => {
-//   return {
-//     ...theme,
-//     config: {
-//       ...theme.config,
-//       extInfo: { ...theme.config.extInfo },
-//       themeColors: { ...theme.config.themeColors },
-//     },
-//   }
-// }
-// type IDS = LocalTheme['id']
-export const getTheme = async() => {
-  // fs.promises.readdir()
-  const shouldUseDarkColors = themeState.shouldUseDarkColors
-  // let themeId = settingState.setting['theme.id'] == 'auto'
-  //   ? shouldUseDarkColors
-  //     ? settingState.setting['theme.darkId']
-  //     : settingState.setting['theme.lightId']
-  //   // : 'china_ink'
-  //   : settingState.setting['theme.id']
-  let themeId = settingState.setting['common.isAutoTheme'] && shouldUseDarkColors
-    ? 'black'
-    : settingState.setting['theme.id']
-  // themeId = 'naruto'
-  // themeId = 'pink'
-  // themeId = 'black'
-  let theme: LocalTheme | LX.Theme | undefined = themes.find(theme => theme.id == themeId)
-  if (!theme) {
-    userThemes = await getUserTheme()
-    theme = userThemes.find(theme => theme.id == themeId)
-    if (!theme) {
-      themeId = settingState.setting['theme.id'] == 'auto' && shouldUseDarkColors ? 'black' : 'green'
-      theme = themes.find(theme => theme.id == themeId) as LX.Theme
-    }
+export const getTheme = async(): Promise<LX.Theme> => {
+  const id = storedId()
+  if (!migrateLegacyThemeId(id).accent) {
+    const custom = (await loadUserThemes()).find(theme => theme.id == id)
+    if (custom) return custom
   }
-
-  return theme
+  return getAppearanceTheme()
 }

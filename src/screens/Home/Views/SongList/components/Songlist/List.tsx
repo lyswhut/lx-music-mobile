@@ -1,27 +1,25 @@
-import { useRef, useState, useMemo, forwardRef, useImperativeHandle } from 'react'
-import { FlatList, View, RefreshControl, type FlatListProps } from 'react-native'
-
-import ListItem from './ListItem'
-// import { navigations } from '@/navigation'
-import { type ListInfoItem } from '@/store/songlist/state'
-import { useLayout } from '@/utils/hooks'
-import { useTheme } from '@/store/theme/hook'
-import { useI18n } from '@/lang'
-import { scaleSizeW } from '@/utils/pixelRatio'
-import { createStyle } from '@/utils/tools'
+import { forwardRef, useImperativeHandle, useMemo, useState } from 'react'
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native'
+import { useDockInset } from '@/components/BottomDock'
+import { Skeleton } from '@/components/common/Skeleton'
 import Text from '@/components/common/Text'
+import { useI18n } from '@/lang'
+import { type ListInfoItem } from '@/store/songlist/state'
+import { useTheme } from '@/store/theme/hook'
+import { useLayout } from '@/utils/hooks'
+import { useResponsive } from '@/utils/responsive'
+import ListItem from './ListItem'
 
-type FlatListType = FlatListProps<ListInfoItem>
-
-// const MAX_WIDTH = scaleSizeW(110)
-const MIN_WIDTH = scaleSizeW(110)
-const GAP = scaleSizeW(20)
+const GAP = 14
 
 export interface ListProps {
+  top?: number
+  spotlight?: boolean
   onRefresh: () => void
   onLoadMore: () => void
-  onOpenDetail: (item: ListInfoItem, index: number) => void
+  onOpenDetail: (item: ListInfoItem) => void
 }
+
 export type Status = 'loading' | 'refreshing' | 'end' | 'error' | 'idle'
 
 export interface ListType {
@@ -29,189 +27,80 @@ export interface ListType {
   setStatus: (val: Status) => void
 }
 
-export default forwardRef<ListType, ListProps>(({ onRefresh, onLoadMore, onOpenDetail }, ref) => {
-  const flatListRef = useRef<FlatList>(null)
-  const [currentList, setList] = useState<ListInfoItem[]>([])
-  const [showSource, setShowSource] = useState(false)
-  const [status, setStatus] = useState<Status>('idle')
+export default forwardRef<ListType, ListProps>(({ top = 0, spotlight, onRefresh, onLoadMore, onOpenDetail }, ref) => {
+  const bottom = useDockInset()
   const { onLayout, width } = useLayout()
+  const { contentMaxWidth, gutter, gridColumns, isTablet } = useResponsive()
   const theme = useTheme()
-  // console.log('render songlist')
+  const t = useI18n()
+  const [list, setList] = useState<ListInfoItem[]>([])
+  const [status, setStatus] = useState<Status>('loading')
+  useImperativeHandle(ref, () => ({ setList, setStatus }), [])
 
-  useImperativeHandle(ref, () => ({
-    setList(list, showSource = false) {
-      // rawListRef.current = list
-      setList(list)
-      setShowSource(showSource)
-    },
-    setStatus(val) {
-      setStatus(val)
-    },
-  }))
+  const contentWidth = width - gutter * 2
+  const columns = gridColumns(isTablet ? 160 : 144, isTablet ? 5 : 3, contentWidth)
+  const cardWidth = (contentWidth - GAP * (columns - 1)) / columns
+  const featured = spotlight && list[0]
+  const grid = useMemo(() => spotlight ? list.slice(1) : list, [list, spotlight])
 
-  const handleLoadMore = () => {
-    if (status != 'idle') return
-    onLoadMore()
+  const footer = () => {
+    if (status == 'loading' || (status == 'refreshing' && !list.length)) {
+      return (
+        <View style={styles.skeleton}>
+          {spotlight && !list.length && <Skeleton style={[styles.hero, isTablet && styles.wideHero]} />}
+          {Array.from({ length: list.length ? 1 : 2 }, (_, row) => (
+            <View key={row} style={styles.row}>
+              {Array.from({ length: columns }, (_, column) => (
+                <View key={column} style={styles.cell}>
+                  <Skeleton style={styles.cover} />
+                  <Skeleton style={styles.title} />
+                  <Skeleton style={styles.subtitle} />
+                </View>
+              ))}
+            </View>
+          ))}
+        </View>
+      )
+    }
+    if (status == 'error') {
+      return <Text accessibilityRole="button" onPress={onLoadMore} style={styles.footer} color={theme['c-primary']}>{t('list_error')}</Text>
+    }
+    return status == 'end' ? <Text style={styles.footer} color={theme['c-font-label']}>{t('list_end')}</Text> : null
   }
 
-  const renderItem: FlatListType['renderItem'] = ({ item, index }) => (
-    <ListItem
-      item={item}
-      index={index}
-      width={rowInfo.width}
-      showSource={showSource}
-      onPress={onOpenDetail}
-    />
-  )
-  const getkey: FlatListType['keyExtractor'] = item => item.id
-  // const getItemLayout: FlatListType['getItemLayout'] = (data, index) => {
-  //   return { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
-  // }
-  const refreshControl = useMemo(() => (
-    <RefreshControl
-      colors={[theme['c-primary']]}
-      // progressBackgroundColor={theme.primary}
-      refreshing={status == 'refreshing'}
-      onRefresh={onRefresh} />
-  ), [status, onRefresh, theme])
-  const footerComponent = useMemo(() => {
-    let label: FooterLabel
-    switch (status) {
-      case 'refreshing': return null
-      case 'loading':
-        label = 'list_loading'
-        break
-      case 'end':
-        label = 'list_end'
-        break
-      case 'error':
-        label = 'list_error'
-        break
-      case 'idle':
-        label = null
-        break
-    }
-    return (
-      <View style={{ width: '100%' }}>
-        <Footer label={label} onLoadMore={onLoadMore} />
-      </View>
-    )
-  }, [onLoadMore, status])
-
-
-  // const itemWidth = useMemo(() => {
-  //   let itemWidth = Math.max(Math.trunc(width * 0.125), MAX_WIDTH)
-  //   // if (itemWidth < )
-  // }, [width])
-  // const computedItemWidth = useMemo(() => {
-  //   let w = width - GAP
-  //   let n = width / (MIN_WIDTH + GAP)
-  //   if (n > 10) n = 10
-  //   return Math.floor(w / n)
-  // }, [width])
-  // console.log(Math.trunc(width * 0.125), itemWidth)
-  // console.log(itemWidth, MIN_WIDTH, GAP, width)
-  const rowInfo = useMemo(() => {
-    let w = width - GAP
-    let n = width / (MIN_WIDTH + GAP)
-    if (n > 10) n = 10
-    let computedItemWidth = Math.floor(w / n)
-    const num = Math.max(Math.floor(width / computedItemWidth), 2)
-    return {
-      num,
-      width: (width - GAP) / num,
-    }
-  }, [width])
-  // console.log(rowNum)
-  const list = useMemo(() => {
-    const list = [...currentList]
-    let whiteItemNum = (list.length % rowInfo.num)
-    if (whiteItemNum > 0) whiteItemNum = rowInfo.num - whiteItemNum
-    for (let i = 0; i < whiteItemNum; i++) {
-      list.push({
-        id: `white__${i}`,
-        play_count: '',
-        author: '',
-        name: '',
-        img: '',
-        desc: '',
-        // @ts-expect-error
-        source: '',
-      })
-    }
-    return list
-  }, [currentList, rowInfo])
-  // console.log(listInfo.list.map((item) => item.id))
-
   return (
-    <View style={styles.container} onLayout={onLayout}>
-      {
-        width == 0
-          ? null
-          : (
-              <FlatList
-                key={String(rowInfo.num)}
-                ref={flatListRef}
-                style={styles.list}
-                columnWrapperStyle={{ justifyContent: 'space-evenly' }}
-                numColumns={rowInfo.num}
-                data={list}
-                maxToRenderPerBatch={4}
-                // updateCellsBatchingPeriod={80}
-                windowSize={8}
-                removeClippedSubviews={true}
-                // initialNumToRender={12}
-                renderItem={renderItem}
-                keyExtractor={getkey}
-                // getItemLayout={getItemLayout}
-                // onRefresh={onRefresh}
-                // refreshing={refreshing}
-                onEndReachedThreshold={0.6}
-                onEndReached={handleLoadMore}
-                refreshControl={refreshControl}
-                ListFooterComponent={footerComponent}
-              />
-            )
-      }
+    <View style={[styles.container, { maxWidth: contentMaxWidth }]} onLayout={onLayout}>
+      {width > 0 && (
+        <FlatList
+          key={columns}
+          contentContainerStyle={{ paddingTop: top + 4, paddingBottom: bottom, paddingHorizontal: gutter }}
+          columnWrapperStyle={styles.row}
+          numColumns={columns}
+          data={grid}
+          maxToRenderPerBatch={4}
+          windowSize={8}
+          keyExtractor={item => `${item.source}_${item.id}`}
+          ListHeaderComponent={featured ? <ListItem key={`${featured.source}_${featured.id}`} item={featured} width={contentWidth} spotlight onPress={onOpenDetail} /> : null}
+          renderItem={({ item }) => <ListItem item={item} width={cardWidth} onPress={onOpenDetail} />}
+          onEndReachedThreshold={0.6}
+          onEndReached={() => { if (status == 'idle' && list.length) onLoadMore() }}
+          refreshControl={<RefreshControl progressViewOffset={top} colors={[theme['c-primary']]} refreshing={status == 'refreshing'} onRefresh={onRefresh} />}
+          ListFooterComponent={footer()}
+        />
+      )}
     </View>
   )
 })
 
-type FooterLabel = 'list_loading' | 'list_end' | 'list_error' | null
-const Footer = ({ label, onLoadMore }: {
-  label: FooterLabel
-  onLoadMore: () => void
-}) => {
-  const theme = useTheme()
-  const t = useI18n()
-  const handlePress = () => {
-    if (label != 'list_error') return
-    onLoadMore()
-  }
-  return (
-    label
-      ? (
-          <View>
-            <Text onPress={handlePress} style={styles.footer} color={theme['c-font-label']}>{t(label)}</Text>
-          </View>
-        )
-      : null
-  )
-}
-
-
-const styles = createStyle({
-  container: {
-    flex: 1,
-    overflow: 'hidden',
-  },
-  list: {
-    flex: 1,
-    paddingLeft: 10,
-    paddingRight: 10,
-  },
-  footer: {
-    textAlign: 'center',
-    padding: 10,
-  },
+const styles = StyleSheet.create({
+  container: { flex: 1, width: '100%', alignSelf: 'center', overflow: 'hidden' },
+  row: { flexDirection: 'row', gap: GAP },
+  footer: { textAlign: 'center', paddingVertical: 16 },
+  skeleton: { gap: 20 },
+  hero: { height: 182, borderRadius: 22 },
+  wideHero: { height: 272 },
+  cell: { flex: 1, gap: 8 },
+  cover: { aspectRatio: 1, borderRadius: 16 },
+  title: { height: 16, width: '88%' },
+  subtitle: { height: 12, width: '55%' },
 })

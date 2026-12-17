@@ -1,8 +1,10 @@
 import { memo, useMemo, useState } from 'react'
-import { TouchableOpacity, View } from 'react-native'
+import { View } from 'react-native'
 import { createStyle } from '@/utils/tools'
+import { useGlassColors } from '@/components/common/Glass'
+import SpringPressable from '@/components/common/SpringPressable'
 import Text from '@/components/common/Text'
-import { useTheme } from '@/store/theme/hook'
+import { useI18n } from '@/lang'
 
 const TEXT_LIMIT = 160
 const SUB_TEXT_LIMIT = TEXT_LIMIT * 1.2
@@ -10,7 +12,8 @@ const SUB_TEXT_LIMIT = TEXT_LIMIT * 1.2
 
 export default memo(({ text }: { text: string }) => {
   const [show, setShow] = useState(false)
-  const theme = useTheme()
+  const { theme, accent } = useGlassColors()
+  const t = useI18n()
 
   const length = useMemo(() => {
     // text.length + (text.match(CHAR_RXP)?.length ?? 0) * 40
@@ -39,10 +42,10 @@ export default memo(({ text }: { text: string }) => {
           show ? <Text selectable style={styles.text}>{text}</Text>
             : <Text selectable style={styles.text}>{text.substring(0, length)} <Text color={theme['c-font-label']}>……</Text></Text>
         }
-        <TouchableOpacity style={styles.toggle} onPress={() => { setShow(!show) }}>
-          <Text color={theme['c-primary-font']}>{show ? global.i18n.t('comment_hide_text') : global.i18n.t('comment_show_text')}</Text>
-        </TouchableOpacity>
-
+        <SpringPressable accessibilityRole="button" accessibilityState={{ expanded: show }}
+          style={styles.toggle} hitSlop={6} onPress={() => { setShow(!show) }}>
+          <Text size={13} style={styles.label} color={accent}>{t(show ? 'comment_hide_text' : 'comment_show_text')}</Text>
+        </SpringPressable>
       </View>
     ) : <Text selectable style={styles.text}>{text}</Text>
   )
@@ -51,10 +54,11 @@ export default memo(({ text }: { text: string }) => {
 const styles = createStyle({
   text: {
     marginTop: 5,
-    lineHeight: 19,
+    lineHeight: 22,
   },
   toggle: {
-    marginTop: 15,
+    marginTop: 8,
     alignSelf: 'flex-end',
   },
+  label: { fontWeight: '600' },
 })

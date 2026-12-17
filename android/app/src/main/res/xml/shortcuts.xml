@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="resume"
+        android:icon="@drawable/ic_shortcut_resume"
+        android:shortcutShortLabel="@string/shortcut_resume">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="cn.toside.music.mobile"
+            android:targetClass="cn.toside.music.mobile.MainActivity"
+            android:data="yuyin://shortcut/resume" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="daily"
+        android:icon="@drawable/ic_shortcut_daily"
+        android:shortcutShortLabel="@string/shortcut_daily">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="cn.toside.music.mobile"
+            android:targetClass="cn.toside.music.mobile.MainActivity"
+            android:data="yuyin://shortcut/daily" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shuffle_love"
+        android:icon="@drawable/ic_shortcut_shuffle"
+        android:shortcutShortLabel="@string/shortcut_shuffle_love">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="cn.toside.music.mobile"
+            android:targetClass="cn.toside.music.mobile.MainActivity"
+            android:data="yuyin://shortcut/shuffle_love" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="search"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="cn.toside.music.mobile"
+            android:targetClass="cn.toside.music.mobile.MainActivity"
+            android:data="yuyin://shortcut/search" />
+    </shortcut>
+</shortcuts>

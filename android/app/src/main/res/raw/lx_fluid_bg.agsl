@@ -1,0 +1,33 @@
+uniform float2 size;
+uniform float phase;
+layout(color) uniform half4 topLeft;
+layout(color) uniform half4 topRight;
+layout(color) uniform half4 bottomLeft;
+layout(color) uniform half4 bottomRight;
+
+half4 main(float2 coord) {
+    // Integer harmonics keep all four orbits continuous across the 2*pi wrap.
+    float s = sin(phase), c = cos(phase);
+    float s2 = 2.0 * s * c, c2 = c * c - s * s;
+    float s3 = s2 * c + c2 * s, c3 = c2 * c - s2 * s;
+
+    float2 uv = coord / size - 0.5;
+    float2 saddle = float2(uv.x * uv.x - uv.y * uv.y, 2.0 * uv.x * uv.y);
+    float2 p = uv + 0.34 * float2(dot(saddle, float2(c, -s)), dot(saddle, float2(s, c)));
+    float2 tl = p - float2(-0.29 + 0.18 * s,  -0.28 + 0.15 * c2);
+    float2 tr = p - float2( 0.28 + 0.15 * c2, -0.26 + 0.18 * s3);
+    float2 bl = p - float2(-0.27 + 0.16 * c3,  0.29 + 0.17 * s2);
+    float2 br = p - float2( 0.29 - 0.18 * s2,  0.27 + 0.15 * c);
+
+    // Normalize the soft lights so overlap cannot blow out the light theme.
+    float4 r2 = float4(dot(tl, tl), dot(tr, tr), dot(bl, bl), dot(br, br));
+    float4 w = exp2(-r2 * float4(9.4, 7.8, 8.4, 9.0));
+    w /= dot(w, float4(1.0));
+    float3 rgb = w.x * topLeft.rgb + w.y * topRight.rgb
+               + w.z * bottomLeft.rgb + w.w * bottomRight.rgb;
+    rgb *= 1.0 - 0.055 * smoothstep(0.055, 0.5, dot(uv, uv));
+
+    // Screen-locked, sub-code-value grain breaks up bands without shimmering.
+    float grain = fract(52.982 * fract(dot(floor(coord), float2(0.06711, 0.00584))));
+    return half4(clamp(rgb + (grain - 0.5) * (1.4 / 255.0), 0.0, 1.0), 1.0);
+}

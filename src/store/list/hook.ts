@@ -1,30 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useI18n } from '@/lang'
 import state, { type InitState } from './state'
 import { getListMusics } from '@/core/list'
 
+// The legacy default list stays in sync and backup data only.
 export const useMyList = () => {
-  const [lists, setList] = useState(state.allList)
-  lists[0].name = global.i18n.t('list_name_default')
-  lists[1].name = global.i18n.t('list_name_love')
-
+  const t = useI18n()
+  const [lists, setLists] = useState(state.userList)
   useEffect(() => {
-    const handleConfigUpdate = (keys: Array<keyof LX.AppSetting>) => {
-      if (!keys.includes('common.langId')) return
-      setList((lists) => {
-        lists[0].name = global.i18n.t('list_name_default')
-        lists[1].name = global.i18n.t('list_name_love')
-        return [...lists]
-      })
-    }
-    global.state_event.on('mylistUpdated', setList)
-    global.state_event.on('configUpdated', handleConfigUpdate)
-    return () => {
-      global.state_event.off('mylistUpdated', setList)
-      global.state_event.off('configUpdated', handleConfigUpdate)
-    }
+    const update = () => { setLists([...state.userList]) }
+    global.state_event.on('mylistUpdated', update)
+    return () => { global.state_event.off('mylistUpdated', update) }
   }, [])
-
-  return lists
+  return useMemo(() => {
+    const love = { ...state.loveList, name: t('list_name_love') }
+    return [love, ...lists] as const
+  }, [lists, t])
 }
 
 export const useActiveListId = () => {
@@ -41,45 +32,34 @@ export const useActiveListId = () => {
 }
 
 
-export const useMusicList = () => {
+export const useMusicList = (listId?: string) => {
   const [list, setList] = useState<LX.List.ListMusics>([])
 
   useEffect(() => {
+    let current = true
     const handleToggle = (activeListId: string) => {
+      if (!activeListId) return
       void getListMusics(activeListId).then((list) => {
-        setList([...list])
+        if (current) setList([...list])
       })
     }
     const handleChange = (ids: string[]) => {
-      if (!ids.includes(state.activeListId)) return
-      void getListMusics(state.activeListId).then((list) => {
-        setList([...list])
-      })
+      const id = listId ?? state.activeListId
+      if (ids.includes(id)) handleToggle(id)
     }
-    global.state_event.on('mylistToggled', handleToggle)
+    if (!listId) global.state_event.on('mylistToggled', handleToggle)
     global.app_event.on('myListMusicUpdate', handleChange)
 
-    handleToggle(state.activeListId)
+    handleToggle(listId ?? state.activeListId)
 
     return () => {
-      global.state_event.off('mylistToggled', handleToggle)
+      current = false
+      if (!listId) global.state_event.off('mylistToggled', handleToggle)
       global.app_event.off('myListMusicUpdate', handleChange)
     }
-  }, [])
+  }, [listId])
 
   return list
-}
-
-export const useMusicExistsList = (list: LX.List.MyListInfo, musicInfo: LX.Music.MusicInfo) => {
-  const [isExists, setExists] = useState(false)
-
-  useEffect(() => {
-    void getListMusics(list.id).then((musics) => {
-      setExists(musics.some(s => s.id == musicInfo.id))
-    })
-  }, [list.id, musicInfo.id])
-
-  return isExists
 }
 
 export const useListFetching = (listId: string) => {

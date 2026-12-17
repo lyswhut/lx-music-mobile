@@ -1,72 +1,37 @@
+import { useEffect, useState } from 'react'
+import { View } from 'react-native'
+import { Skeleton } from '@/components/common/Skeleton'
+import { CURATED_MOODS, type PlaylistFilters } from '@/core/unifiedSonglist'
 import { getSongListSetting, saveSongListSetting } from '@/utils/data'
-import { useEffect, useRef } from 'react'
-import { StyleSheet, View } from 'react-native'
-
-// import List from './List/List'
-import HeaderBar, { type HeaderBarProps, type HeaderBarType } from './HeaderBar'
-import songlistState, { type InitState, type SortInfo } from '@/store/songlist/state'
-import List, { type ListType } from './List'
-
-
-interface SonglistInfo {
-  source: InitState['sources'][number]
-  sortId: SortInfo['id']
-  tagId: string
-}
+import { log } from '@/utils/log'
+import HeaderBar from './HeaderBar'
+import List from './List'
+import { findTag } from './TagList/List'
 
 export default () => {
-  const headerBarRef = useRef<HeaderBarType>(null)
-  const listRef = useRef<ListType>(null)
-  const songlistInfo = useRef<SonglistInfo>({ source: 'kw', sortId: '5', tagId: '' })
-
+  const [filters, setFilters] = useState<PlaylistFilters>()
   useEffect(() => {
-    void getSongListSetting().then(info => {
-      songlistInfo.current.source = info.source
-      songlistInfo.current.sortId = info.sortId
-      songlistInfo.current.tagId = info.tagId
-      headerBarRef.current?.setSource(info.source, info.sortId, info.tagName, info.tagId)
-      listRef.current?.loadList(info.source, info.sortId, info.tagId)
+    void getSongListSetting().then(({ sortId, tagId, tagName }) => {
+      const mood = CURATED_MOODS.find(mood => mood.id == tagId)
+      setFilters({
+        moodId: mood?.id ?? 'featured',
+        sort: sortId == 'newest' ? 'newest' : 'popular',
+        customTag: findTag(tagName)?.[0],
+      })
+    }, error => {
+      log.error('Failed to load playlist preferences', error)
+      setFilters({ moodId: 'featured', sort: 'popular' })
     })
   }, [])
 
-  const handleSortChange: HeaderBarProps['onSortChange'] = (id) => {
-    songlistInfo.current.sortId = id
-    void saveSongListSetting({ sortId: id })
-    listRef.current?.loadList(songlistInfo.current.source, id, songlistInfo.current.tagId)
-  }
-
-  const handleTagChange: HeaderBarProps['onTagChange'] = (name, id) => {
-    songlistInfo.current.tagId = id
-    void saveSongListSetting({ tagName: name, tagId: id })
-    listRef.current?.loadList(songlistInfo.current.source, songlistInfo.current.sortId, id)
-  }
-
-  const handleSourceChange: HeaderBarProps['onSourceChange'] = (source) => {
-    songlistInfo.current.source = source
-    songlistInfo.current.tagId = ''
-    songlistInfo.current.sortId = songlistState.sortList[source]![0].id
-    void saveSongListSetting({ sortId: songlistInfo.current.sortId, source, tagId: '', tagName: '' })
-    headerBarRef.current?.setSource(source, songlistInfo.current.sortId, '', songlistInfo.current.tagId)
-    listRef.current?.loadList(source, songlistInfo.current.sortId, songlistInfo.current.tagId)
-  }
-
+  if (!filters) return <Skeleton style={{ margin: 20, height: 180, borderRadius: 22 }} />
   return (
-    <View style={styles.container}>
-      <HeaderBar
-        ref={headerBarRef}
-        onSortChange={handleSortChange}
-        onTagChange={handleTagChange}
-        onSourceChange={handleSourceChange}
-      />
-      <List ref={listRef} />
+    <View style={{ flex: 1 }}>
+      <HeaderBar value={filters} onChange={next => {
+        setFilters(next)
+        void saveSongListSetting({ tagId: next.moodId, sortId: next.sort, tagName: next.customTag ?? '' })
+      }} />
+      <List key={(filters.customTag ?? filters.moodId) + filters.sort} {...filters} />
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  container: {
-    position: 'relative',
-    flex: 1,
-  },
-})
-

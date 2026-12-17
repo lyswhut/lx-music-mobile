@@ -1,32 +1,26 @@
-import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
-import Modal, { type MusicMultiAddModalType as ModalType, type MusicMultiAddModalProps as ModalProps, type SelectInfo } from './MusicMultiAddModal'
+import { forwardRef, useImperativeHandle, useState } from 'react'
+import MusicAddModal, { type MusicAddModalProps } from '../MusicAddModal/MusicAddModal'
 
-export interface MusicAddModalProps {
-  onAdded?: ModalProps['onAdded']
+interface SelectInfo {
+  selectedList: LX.Music.MusicInfo[]
+  listId: string
+  isMove: boolean
 }
+
+export type { MusicAddModalProps }
 export interface MusicMultiAddModalType {
   show: (info: SelectInfo) => void
 }
 
 export default forwardRef<MusicMultiAddModalType, MusicAddModalProps>(({ onAdded }, ref) => {
-  const musicMultiAddModalRef = useRef<ModalType>(null)
-  const [visible, setVisible] = useState(false)
-
+  const [selection, setSelection] = useState<SelectInfo>()
   useImperativeHandle(ref, () => ({
-    show(listInfo) {
-      if (visible) musicMultiAddModalRef.current?.show(listInfo)
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          musicMultiAddModalRef.current?.show(listInfo)
-        })
-      }
+    show(info) {
+      setSelection({ ...info, selectedList: [...info.selectedList] })
     },
-  }))
+  }), [])
 
-  return (
-    visible
-      ? <Modal ref={musicMultiAddModalRef} onAdded={onAdded} />
-      : null
-  )
+  if (!selection?.selectedList.length) return null
+  return <MusicAddModal batch songs={selection.selectedList} listId={selection.listId} isMove={selection.isMove}
+    onAdded={onAdded} onClose={() => { setSelection(undefined) }} />
 })

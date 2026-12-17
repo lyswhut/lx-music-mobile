@@ -1,7 +1,16 @@
 import leaderboardState, { type Board, type ListDetailInfo } from '@/store/leaderboard/state'
 import leaderboardActions from '@/store/leaderboard/action'
 import { deduplicationList, toNewMusicInfo } from '@/utils'
+import { tagCollection } from './music/attributes'
 import musicSdk from '@/utils/musicSdk'
+
+export const NEW_RELEASES = 'wy__3779629'
+
+// A home refresh must not evict a chart that's being paged or queued.
+export const getHomeChart = async(id: string, label = '') => {
+  const result: ListDetailInfo = await musicSdk.wy.leaderboard.getList(id.split('__')[1], 1)
+  return tagCollection(deduplicationList(result.list.map(toNewMusicInfo)) as LX.Music.MusicInfoOnline[], label)
+}
 
 /**
  * 获取排行榜内单页歌曲
@@ -36,6 +45,7 @@ export const getBoardsList = async(source: LX.OnlineSource) => {
   // const source = (await getLeaderboardSetting()).source as LX.OnlineSource
   if (leaderboardState.boards[source]) return leaderboardState.boards[source].list
   const board = await (musicSdk[source]?.leaderboard.getBoards() as Promise<Board>)
+  if (!board.list.length) throw new Error(`No charts for ${source}`)
   setBoard(board, source)
   return leaderboardState.boards[source]!.list
 }
@@ -62,7 +72,8 @@ const getListLimit = async(source: LX.OnlineSource, bangId: string, page: number
 
   return musicSdk[source]?.leaderboard.getList(bangId, sourcePage + 1).then((result: ListDetailInfo) => {
     if (listCache !== cache.get(listKey)) return
-    result.list = deduplicationList(result.list.map(m => toNewMusicInfo(m)) as LX.Music.MusicInfoOnline[])
+    const label = leaderboardState.boards[source]?.list.find(item => item.id == listKey)?.name
+    result.list = tagCollection(deduplicationList(result.list.map(toNewMusicInfo)) as LX.Music.MusicInfoOnline[], label ?? '')
     let p = page
     const tempList = listCache.get(tempListKey) as ListDetailInfo['list']
     if (tempList) {

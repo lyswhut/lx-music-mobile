@@ -1,9 +1,9 @@
 import { memo, useRef } from 'react'
 
-import { View, StyleSheet, TouchableOpacity } from 'react-native'
+import { Platform, View, StyleSheet, TouchableOpacity } from 'react-native'
 
 import { Icon } from '@/components/common/Icon'
-import { pop } from '@/navigation'
+import { Navigation } from 'react-native-navigation'
 import { useTheme } from '@/store/theme/hook'
 import { usePlayerMusicInfo } from '@/store/player/hook'
 import Text from '@/components/common/Text'
@@ -13,6 +13,7 @@ import commonState from '@/store/common/state'
 import CommentBtn from './CommentBtn'
 import Btn from './Btn'
 import SettingPopup, { type SettingPopupType } from '../../components/SettingPopup'
+import QualityButton from '../../components/QualityButton'
 import DesktopLyricBtn from './DesktopLyricBtn'
 
 export const HEADER_HEIGHT = scaleSizeH(_HEADER_HEIGHT)
@@ -34,7 +35,7 @@ export default memo(() => {
   const popupRef = useRef<SettingPopupType>(null)
 
   const back = () => {
-    void pop(commonState.componentIds.playDetail!)
+    void Navigation.dismissModal(commonState.componentIds.playDetail!)
   }
   const showSetting = () => {
     popupRef.current?.show()
@@ -47,11 +48,12 @@ export default memo(() => {
           <Icon name="chevron-left" size={18} />
         </TouchableOpacity>
         <Title />
-        <DesktopLyricBtn />
+        <QualityButton />
+        {Platform.OS == 'android' && <DesktopLyricBtn />}
         <CommentBtn />
         <Btn icon="slider" onPress={showSetting} />
       </View>
-      <SettingPopup ref={popupRef} position="left" direction="horizontal" />
+      <SettingPopup ref={popupRef} direction="horizontal" />
     </View>
   )
 })

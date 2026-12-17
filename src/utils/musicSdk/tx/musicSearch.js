@@ -1,4 +1,5 @@
-import { formatPlayTime, sizeFormate } from '../../index'
+import { formatPlayTime } from '../../index'
+import { getFileQualities } from './utils/quality'
 import { formatSingerName } from '../utils'
 import { signRequest } from './utils'
 
@@ -8,7 +9,7 @@ export default {
   page: 0,
   allPage: 1,
   successCode: 0,
-  musicSearch(str, page, limit, retryNum = 0) {
+  musicSearch(str, page, limit, searchType = 0, retryNum = 0) {
     if (retryNum > 5) return Promise.reject(new Error('搜索失败'))
     const searchRequest = signRequest({
       comm: {
@@ -36,16 +37,17 @@ export default {
           page_num: page,
           query: str,
           remoteplace: 'txt.newclient.top',
-          search_type: 0,
+          search_type: searchType,
           searchid: this.getSearchId(),
         },
       },
-    })
+    }, 4000)
     return searchRequest.then(({ body }) => {
       // console.log(body)
       const req = body?.['music.search.SearchCgiService'] ?? body?.req
       if (!req || body.code != this.successCode || req.code != this.successCode) {
-        return this.musicSearch(str, page, limit, ++retryNum)
+        if (searchType) throw new Error('QQ Music catalog search failed')
+        return this.musicSearch(str, page, limit, searchType, ++retryNum)
       }
       return req.data
     })
@@ -59,6 +61,35 @@ export default {
     for (let i = 0; i < 32; i++) guid += Math.floor(Math.random() * 16).toString(16)
     return guid.toUpperCase() + String(Math.floor(Math.random() * 100000)).padStart(5, '0')
   },
+  async searchCatalog(query, type, page, limit) {
+    const artist = type == 'artist'
+    const { body, meta } = await this.musicSearch(query, page, limit, artist ? 1 : 2)
+    const rows = artist ? body.singer?.list : body.album?.list
+    if (!Number.isInteger(meta.sum) || (meta.sum > (page - 1) * limit && !Array.isArray(rows))) throw new Error('Invalid QQ Music catalog')
+    const list = (rows ?? []).filter(item => artist ? item.singerMID && item.singerName : item.albumMID && item.albumName).map((item, index) => ({
+      id: artist ? item.singerMID : item.albumMID,
+      topAlbum: !artist && page == 1 && index == 0 && item.song_count > 1,
+      name: artist ? item.singerName : item.albumName,
+      author: artist ? '' : item.singerName ?? '',
+      img: (artist ? item.singerPic : item.albumPic)?.replace(/^http:/, 'https:'),
+      type,
+      source: 'tx',
+    }))
+    return { list, more: page * limit < meta.sum }
+  },
+  async albumTracks(albumMid) {
+    const { body } = await signRequest({
+      comm: { ct: 19, cv: 1859, uin: '0' },
+      req: {
+        module: 'music.musichallAlbum.AlbumSongList',
+        method: 'GetAlbumSongList',
+        param: { albumMid, begin: 0, num: 100, order: 2 },
+      },
+    }, 4500)
+    const songs = body?.req?.data?.songList
+    if (body?.req?.code !== 0 || !Array.isArray(songs)) throw new Error('QQ Music album unavailable')
+    return this.handleResult(songs.map(item => item.songInfo).filter(Boolean))
+  },
   handleResult(rawList) {
     // console.log(rawList)
     if (!rawList || !Array.isArray(rawList)) return []
@@ -66,38 +97,7 @@ export default {
     rawList.forEach(item => {
       if (!item.file?.media_mid) return
 
-      let types = []
-      let _types = {}
-      const file = item.file
-      if (file.size_128mp3 != 0) {
-        let size = sizeFormate(file.size_128mp3)
-        types.push({ type: '128k', size })
-        _types['128k'] = {
-          size,
-        }
-      }
-      if (file.size_320mp3 !== 0) {
-        let size = sizeFormate(file.size_320mp3)
-        types.push({ type: '320k', size })
-        _types['320k'] = {
-          size,
-        }
-      }
-      if (file.size_flac !== 0) {
-        let size = sizeFormate(file.size_flac)
-        types.push({ type: 'flac', size })
-        _types.flac = {
-          size,
-        }
-      }
-      if (file.size_hires !== 0) {
-        let size = sizeFormate(file.size_hires)
-        types.push({ type: 'flac24bit', size })
-        _types.flac24bit = {
-          size,
-        }
-      }
-      // types.reverse()
+      const { types, _types } = getFileQualities(item.file)
       let albumId = ''
       let albumName = ''
       if (item.album) {
@@ -115,6 +115,8 @@ export default {
         songId: item.id,
         albumMid: item.album?.mid ?? '',
         strMediaMid: item.file.media_mid,
+        composer: item.composer,
+        genre: item.genre,
         songmid: item.mid,
         img: (albumId === '' || albumId === '空')
           ? item.singer?.length ? `https://y.gtimg.cn/music/photo_new/T001R500x500M000${item.singer[0].mid}.jpg` : ''

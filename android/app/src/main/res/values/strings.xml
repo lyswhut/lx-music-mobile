@@ -1,3 +1,19 @@
 <resources>
-    <string name="app_name">LX Music</string>
+    <string name="app_name">云商音乐</string>
+    <string name="widget_prev">上一首</string>
+    <string name="widget_next">下一首</string>
+    <string name="widget_play">播放</string>
+    <string name="widget_pause">暂停</string>
+    <string name="widget_favorite">收藏</string>
+    <string name="widget_unfavorite">取消收藏</string>
+    <string name="shortcut_resume">继续播放</string>
+    <string name="shortcut_daily">每日推荐</string>
+    <string name="shortcut_shuffle_love">随机播放我喜欢</string>
+    <string name="shortcut_search">搜索音乐</string>
+    <string name="auto_favorites">我喜欢</string>
+    <string name="auto_recent">最近播放</string>
+    <string name="auto_playlists">自建歌单</string>
+    <string name="cycle_mode">切换播放模式</string>
+    <string name="close_player">关闭播放器</string>
+    <string name="status_bar_lyric_channel">状态栏歌词</string>
 </resources>

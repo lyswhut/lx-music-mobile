@@ -4,6 +4,7 @@ import { filterMusicList, fixNewMusicInfoQuality, toNewMusicInfo } from '@/utils
 import { log } from '@/utils/log'
 import { confirmDialog, handleReadFile, handleSaveFile, showImportTip, toast } from '@/utils/tools'
 import listState from '@/store/list/state'
+import { exportBackupExtras, importBackupExtras } from './All'
 
 
 const getAllLists = async() => {
@@ -141,9 +142,11 @@ const importPlayList = async(path: string) => {
       await importOldListData(configData.data)
       break
     case 'playList_v2':
+    case 'allData_v2':
       if (!await showConfirm()) return true
       // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-      await importNewListData(configData.data)
+      await importNewListData(configData.type == 'playList_v2' ? configData.data : configData.playList)
+      await importBackupExtras(configData)
       break
     case 'allData':
       if (!await showConfirm()) return true
@@ -151,11 +154,6 @@ const importPlayList = async(path: string) => {
       if (configData.defaultList) await overwriteListMusics(LIST_IDS.DEFAULT, filterMusicList((configData.defaultList as LX.List.MyDefaultListInfoFull).list.map(m => toNewMusicInfo(m))))
       // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
       else await importOldListData(configData.playList)
-      break
-    case 'allData_v2':
-      if (!await showConfirm()) return true
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-      await importNewListData(configData.playList)
       break
     case 'playListPart':
       configData.data.list = filterMusicList((configData.data as LX.ConfigFile.MyListInfoPart['data']).list.map(m => toNewMusicInfo(m)))
@@ -186,16 +184,11 @@ export const handleImportList = (path: string) => {
 
 
 const exportAllList = async(path: string) => {
-  const data = JSON.parse(JSON.stringify({
+  await handleSaveFile(path + '/lx_list.lxmc', {
     type: 'playList_v2',
     data: await getAllLists(),
-  }))
-
-  try {
-    await handleSaveFile(path + '/lx_list.lxmc', data)
-  } catch (error: any) {
-    log.error(error.stack)
-  }
+    ...await exportBackupExtras(),
+  })
 }
 export const handleExportList = (path: string) => {
   toast(global.i18n.t('setting_backup_part_export_list_tip_zip'))

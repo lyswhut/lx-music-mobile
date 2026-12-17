@@ -1,163 +1,141 @@
-import { memo, useState, useMemo, useCallback } from 'react'
+import { createContext, memo, useContext, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { BorderWidths } from '@/theme'
-import { Icon } from '@/components/common/Icon'
-import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
-import { type Comment } from '../utils'
-import Text from '@/components/common/Text'
-import { scaleSizeW } from '@/utils/pixelRatio'
-import { useLayout } from '@/utils/hooks'
-import { useI18n } from '@/lang'
+import AppIcon from '@/components/common/AppIcon'
+import { useGlassColors } from '@/components/common/Glass'
 import Image from '@/components/common/Image'
+import SpringPressable from '@/components/common/SpringPressable'
+import Text from '@/components/common/Text'
+import { useI18n } from '@/lang'
+import { useLayout } from '@/utils/hooks'
+import { setSpText } from '@/utils/pixelRatio'
+import { type Comment } from '../utils'
 import CommentImage from './CommentImage'
-import CommentText from './CommentText'
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const defaultUser = require('@/resources/images/defaultUser.jpg')
 
-const GAP = 12
-const avatarWidth = scaleSizeW(36)
+export const HotCommentsContext = createContext(false)
+const HIGH_LIKES = 100
+const COLLAPSED_LINES = 8
+const BODY_SIZE = 15
 
-const CommentFloor = memo(({ comment, isLast }: {
+const CommentBody = memo(({ text }: { text: string }) => {
+  const [expanded, setExpanded] = useState(false)
+  const [canExpand, setCanExpand] = useState(false)
+  const { accent } = useGlassColors()
+  const t = useI18n()
+  return (
+    <>
+      <Text
+        selectable
+        size={BODY_SIZE}
+        style={{ lineHeight: setSpText(BODY_SIZE) * 1.5 }}
+        numberOfLines={expanded ? undefined : COLLAPSED_LINES}
+        onTextLayout={({ nativeEvent }) => { setCanExpand(nativeEvent.lines.length > COLLAPSED_LINES) }}
+      >{text}</Text>
+      {canExpand && (
+        <SpringPressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          style={styles.toggle}
+          hitSlop={6}
+          onPress={() => { setExpanded(!expanded) }}
+        >
+          <Text size={13} color={accent} style={styles.name}>{t(expanded ? 'comment_hide_text' : 'comment_show_text')}</Text>
+        </SpringPressable>
+      )}
+    </>
+  )
+})
+
+const CommentFloor = memo(({ comment, isReply = false }: {
   comment: Comment
-  isLast?: boolean
+  isReply?: boolean
 }) => {
-  const theme = useTheme()
+  const { theme, accent, divider, cardBg, surface } = useGlassColors()
+  const hot = useContext(HotCommentsContext)
+  const highlighted = hot && comment.likedCount != null && comment.likedCount >= HIGH_LIKES
   const [isAvatarError, setIsAvatarError] = useState(false)
   const { onLayout, width } = useLayout()
   const t = useI18n()
-
-  const handleAvatarError = useCallback(() => {
-    setIsAvatarError(true)
-  }, [])
-
-  const replyComments = useMemo(() => {
-    if (!comment.reply?.length) return null
-    const endIndex = comment.reply.length - 1
-    return (
-      <View style={{ ...styles.replyFloor, borderTopColor: theme['c-list-header-border-bottom'] }}>
-        {
-          comment.reply.map((c, index) => (
-            <CommentFloor comment={c} isLast={index === endIndex} key={`${comment.id}_${c.id}`} />
-          ))
-        }
-      </View>
-    )
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const likedCount = useMemo(() => {
-    if (comment.likedCount == null) return null
-    return (
-      <View style={styles.like}>
-        <Icon name="thumbs-up" style={{ color: theme['c-450'] }} size={12} />
-        <Text style={styles.likedCount} size={12} color={ theme['c-450'] }>{comment.likedCount}</Text>
-      </View>
-    )
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  const metadata = [comment.timeStr, comment.location && t('location', { location: comment.location })].filter(Boolean).join(' · ')
 
   return (
-    <View style={{ ...styles.container, borderBottomColor: theme['c-list-header-border-bottom'], borderBottomWidth: isLast ? 0 : BorderWidths.normal, paddingBottom: isLast ? 0 : GAP }}>
-      <View style={styles.comment}>
-        <View>
-          <Image
-            url={comment.avatar && !isAvatarError ? comment.avatar : defaultUser}
-            onError={handleAvatarError}
-            style={stylesRaw.avatar} />
+    <View style={!isReply && [styles.card, { backgroundColor: cardBg, borderColor: divider }]}>
+      <View style={styles.info}>
+        <Image
+          url={comment.avatar && !isAvatarError ? comment.avatar : require('@/resources/images/defaultUser.jpg')}
+          onError={() => { setIsAvatarError(true) }}
+          style={[styles.avatar, isReply && styles.replyAvatar, { borderColor: divider }]}
+        />
+        <View style={styles.author}>
+          <Text selectable numberOfLines={1} size={isReply ? 13 : 15} style={styles.name}>{comment.userName}</Text>
+          {!!metadata && <Text numberOfLines={1} size={12} color={theme['c-650']}>{metadata}</Text>}
         </View>
-        <View style={styles.right}>
-          <View style={styles.info}>
-            <View>
-              <Text selectable numberOfLines={1} size={14}>
-                {comment.userName}
-              </Text>
-              <View style={styles.metaInfo}>
-                <Text numberOfLines={1} size={12} color={theme['c-450']}>{comment.timeStr}</Text>
-                { comment.location ? <Text numberOfLines={1} style={styles.location} size={12} color={theme['c-450']}>{t('location', { location: comment.location })}</Text> : null }
-              </View>
-            </View>
-            {likedCount}
+        {comment.likedCount != null && (
+          <View style={[styles.like, highlighted && {
+            backgroundColor: theme['c-primary-alpha-900'],
+            borderColor: theme['c-primary-alpha-800'],
+          }]}>
+            <AppIcon
+              name="heart"
+              filled={highlighted}
+              color={highlighted ? accent : theme['c-650']}
+              size={14}
+              style={highlighted && [styles.glow, { textShadowColor: theme['c-primary-alpha-500'] }]}
+            />
+            <Text size={12} color={highlighted ? accent : theme['c-750']} style={styles.likedCount}>{comment.likedCount}</Text>
           </View>
-          <CommentText text={comment.text} />
-          {
-            comment.images?.length
-              ? (
-                  <View style={styles.images} onLayout={onLayout}>
-                    {
-                      comment.images.map((url, index) => <CommentImage key={String(index)} url={url} maxWidth={width} />)
-                    }
-                  </View>
-                )
-              : null
-          }
-        </View>
+        )}
       </View>
-      {replyComments}
+      <View style={isReply && styles.replyBody}>
+        <CommentBody text={comment.text} />
+        {!!comment.images?.length && (
+          <View style={styles.images} onLayout={onLayout}>
+            {comment.images.map((url, index) => <CommentImage key={String(index)} url={url} maxWidth={width} />)}
+          </View>
+        )}
+      </View>
+      {!!comment.reply?.length && (
+        <View style={[styles.replies, { backgroundColor: surface, borderLeftColor: theme['c-primary-alpha-800'] }]}>
+          {comment.reply.map((reply, index) => (
+            <View key={reply.id}>
+              {index > 0 && <View style={[styles.divider, { backgroundColor: divider }]} />}
+              <CommentFloor comment={reply} isReply />
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   )
 })
 
-const styles = createStyle({
-  container: {
-    flex: 1,
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-    marginTop: GAP,
-    paddingBottom: GAP,
-    borderBottomWidth: BorderWidths.normal,
-    borderStyle: 'dashed',
+const styles = StyleSheet.create({
+  card: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
   },
-  comment: {
-    flex: 1,
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-    flexDirection: 'row',
-  },
-  right: {
-    flex: 1,
-    paddingLeft: 10,
-  },
-  info: {
-    flex: 1,
-    flexDirection: 'row',
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  metaInfo: {
-    marginTop: 2,
-    flexDirection: 'row',
-  },
-  location: {
-    marginLeft: 10,
-  },
+  info: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  avatar: { width: 38, height: 38, borderRadius: 19, borderWidth: StyleSheet.hairlineWidth },
+  replyAvatar: { width: 28, height: 28, borderRadius: 14 },
+  author: { flex: 1, gap: 2 },
+  name: { fontWeight: '600' },
+  toggle: { marginTop: 8, alignSelf: 'flex-end' },
   like: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'transparent',
+    paddingVertical: 5,
+    paddingHorizontal: 9,
   },
-  likedCount: {
-    marginLeft: 2,
-  },
-  images: {
-    paddingTop: 5,
-    width: '100%',
-    flexDirection: 'row',
-  },
-  replyFloor: {
-    marginTop: GAP,
-    marginLeft: 20,
-    borderTopWidth: BorderWidths.normal,
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-    borderStyle: 'dashed',
-  },
-})
-
-const stylesRaw = StyleSheet.create({
-  avatar: {
-    height: avatarWidth,
-    width: avatarWidth,
-    borderRadius: 4,
-  },
+  glow: { textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 6 },
+  likedCount: { fontWeight: '600', fontVariant: ['tabular-nums'] },
+  images: { marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  replies: { marginTop: 14, marginLeft: 12, padding: 12, borderRadius: 12, borderLeftWidth: 2 },
+  replyBody: { marginLeft: 38 },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: 38, marginVertical: 12 },
 })
 
 export default CommentFloor

@@ -5,10 +5,11 @@ import initI18n from './i18n'
 import initUserApi from './userApi'
 import initPlayer from './player'
 import dataInit from './dataInit'
-import initSync from './sync'
+import { initAccount } from '@/core/account'
 import initCommonState from './common'
 import { initDeeplink } from './deeplink'
 import { setApiSource } from '@/core/apiSource'
+import { loadTasteSeed } from '@/core/music/tasteOnboarding'
 import commonActions from '@/store/common/action'
 import settingState from '@/store/setting/state'
 import { checkUpdate } from '@/core/version'
@@ -17,7 +18,6 @@ import { cheatTip } from '@/utils/tools'
 
 let isFirstPush = true
 const handlePushedHomeScreen = async() => {
-  await cheatTip()
   if (settingState.setting['common.isAgreePact']) {
     if (isFirstPush) {
       isFirstPush = false
@@ -25,6 +25,7 @@ const handlePushedHomeScreen = async() => {
       void initDeeplink()
     }
   } else {
+    await cheatTip()
     if (isFirstPush) isFirstPush = false
     showPactModal()
   }
@@ -57,10 +58,11 @@ export default async() => {
   bootLog('Player inited.')
   await dataInit(setting)
   bootLog('Data inited.')
+  await loadTasteSeed()
   await initCommonState(setting)
   bootLog('Common State inited.')
 
-  void initSync(setting)
+  await initAccount()
   bootLog('Sync inited.')
 
   // syncSetting()

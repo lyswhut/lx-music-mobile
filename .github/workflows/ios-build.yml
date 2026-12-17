@@ -1,0 +1,75 @@
+name: iOS IPA
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner label (macos-14 requires a matching self-hosted runner)
+        type: choice
+        default: macos-15
+        options:
+          - macos-15
+          - macos-14
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || vars.IOS_RUNNER || 'macos-15' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Select Xcode 16.2 for React Native 0.73
+        if: runner.environment == 'github-hosted'
+        run: echo "DEVELOPER_DIR=/Applications/Xcode_16.2.app/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Install the iOS runtime required by Interface Builder
+        if: runner.environment == 'github-hosted'
+        run: |
+          if ! xcrun simctl list runtimes available | grep -q '^iOS 18\.2 '; then
+            xcodebuild -downloadPlatform iOS -buildVersion 18.2
+          fi
+      - name: Install JavaScript dependencies
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: url.https://github.com/.insteadOf
+          GIT_CONFIG_VALUE_0: ssh://git@github.com/
+        run: npm ci
+      - name: Install CocoaPods dependencies
+        working-directory: ios
+        run: pod install
+      - name: Build iOS simulator app
+        if: github.event_name == 'pull_request'
+        run: >-
+          xcodebuild -workspace ios/LxMusicMobile.xcworkspace -scheme LxMusicMobile
+          -configuration Debug -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build
+      - name: Build unsigned iPhone app
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          xcodebuild -workspace ios/LxMusicMobile.xcworkspace \
+            -scheme LxMusicMobile -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Package IPA
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/LxMusicMobile.app"
+          test -x "$app/LxMusicMobile"
+          test -s "$app/main.jsbundle"
+          test -s "$app/user-api-preload.js"
+          mkdir Payload
+          ditto "$app" Payload/LxMusicMobile.app
+          zip -qry yuntone-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          path: yuntone-unsigned.ipa
+          archive: false
+          if-no-files-found: error

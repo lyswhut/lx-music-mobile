@@ -21,6 +21,7 @@ public class Lyric extends LyricPlayer {
   LyricView lyricView = null;
   LyricEvent lyricEvent = null;
   ReactApplicationContext reactAppContext;
+  private BroadcastReceiver screenOnOffReceiver;
 
   boolean isRunPlayer = false;
   // String lastText = "LX Music ^-^";
@@ -50,7 +51,7 @@ public class Lyric extends LyricPlayer {
     theFilter.addAction(Intent.ACTION_SCREEN_ON);
     theFilter.addAction(Intent.ACTION_SCREEN_OFF);
 
-    BroadcastReceiver screenOnOffReceiver = new BroadcastReceiver() {
+    screenOnOffReceiver = new BroadcastReceiver() {
       @Override
       public void onReceive(Context context, Intent intent) {
         String strAction = intent.getAction();
@@ -69,6 +70,12 @@ public class Lyric extends LyricPlayer {
     };
 
     reactAppContext.registerReceiver(screenOnOffReceiver, theFilter);
+  }
+
+  void release() {
+    reactAppContext.unregisterReceiver(screenOnOffReceiver);
+    hideDesktopLyric();
+    pause();
   }
 
   // private void checkA2DPConnection(Context context) {

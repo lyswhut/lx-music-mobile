@@ -20,11 +20,11 @@ const sources = {
       id: 'kg',
     },
     {
-      name: 'QQ音乐',
+      name: 'QQ 音乐',
       id: 'tx',
     },
     {
-      name: '网易音乐',
+      name: '网易云音乐',
       id: 'wy',
     },
     {
@@ -71,10 +71,12 @@ export const searchMusic = async({ name, singer, source: s, limit = 25 }) => {
   return (await Promise.all(tasks)).filter(s => s)
 }
 
-export const findMusic = async(musicInfo) => {
+export const findMusic = async(musicInfo, target) => {
   const { name, singer, albumName, interval, source: s } = musicInfo
 
-  const lists = await searchMusic({ name, singer, source: s, limit: 25 })
+  const lists = target
+    ? [await findOnPlatform(target, name, singer)]
+    : await searchMusic({ name, singer, source: s, limit: 25 })
 
   const singersRxp = /、|&|;|；|\/|,|，|\|/
   const sortSingle = singer => singersRxp.test(singer)
@@ -125,6 +127,17 @@ export const findMusic = async(musicInfo) => {
   const isIncludesSinger = (singer) => fSinger ? (fSinger.includes(singer) || singer.includes(fSinger)) : true
   const isEqualsAlbum = (album) => fAlbumName ? fAlbumName == album : true
 
+  // Automatic playback must not pick a cover or another version from the fuzzy results.
+  if (target) {
+    const matches = lists[0].list.filter(item => {
+      return filterStr(item.name).toLowerCase() == fMusicName &&
+        filterStr(sortSingle(item.singer)).toLowerCase() == fSinger &&
+        isEqualsInterval(getIntv(item.interval))
+    })
+    const song = matches.find(item => isEqualsAlbum(filterStr(item.albumName).toLowerCase())) ?? matches[0]
+    return song ? [song] : []
+  }
+
   const result = lists.map(source => {
     for (const item of source.list) {
       item.name = trimStr(item.name)
@@ -171,4 +184,10 @@ export const findMusic = async(musicInfo) => {
   }
   // console.log(newResult)
   return newResult
+}
+
+const findOnPlatform = async(source, name, singer) => {
+  const search = sources[source].musicSearch
+  const query = `${name} ${singer}`.trim()
+  return search.searchForPlayback ? search.searchForPlayback(query) : search.search(query, 1, 20)
 }

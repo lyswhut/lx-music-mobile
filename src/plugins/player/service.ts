@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-misused-promises */
+import { Platform } from 'react-native'
 import TrackPlayer, { State as TPState, Event as TPEvent } from 'react-native-track-player'
 // import { store } from '@/store'
 // import { action as playerAction, STATUS } from '@/store/modules/player'
-import { isTempId, isEmpty } from './utils'
+import { isTempId, isEmpty, onPlaybackState } from './utils'
 // import { play as lrcPlay, pause as lrcPause } from '@/core/lyric'
 import { exitApp } from '@/core/common'
 import { getCurrentTrackId } from './playList'
@@ -50,7 +51,8 @@ const registerPlaybackService = async() => {
 
   TrackPlayer.addEventListener(TPEvent.RemoteStop, () => {
     // console.log('remote-stop')
-    void handleExitApp('Remote Stop')
+    if (Platform.OS == 'ios') void pause()
+    else void handleExitApp('Remote Stop')
   })
 
   // TrackPlayer.addEventListener(TPEvent.RemoteDuck, async({ permanent, paused, ducking }) => {
@@ -76,11 +78,11 @@ const registerPlaybackService = async() => {
     global.app_event.setProgress(position as number)
   })
 
-  TrackPlayer.addEventListener(TPEvent.PlaybackState, async info => {
+  onPlaybackState(async state => {
     if (global.lx.gettingUrlId || isTempId()) return
     // let currentIsPlaying = false
 
-    switch (info.state) {
+    switch (state) {
       case TPState.None:
         // console.log('state', 'State.NONE')
         break
@@ -110,14 +112,18 @@ const registerPlaybackService = async() => {
     // console.log('currentIsPlaying', currentIsPlaying, global.lx.playInfo.isPlaying)
     // void updateMetaData(global.lx.store_playMusicInfo.musicInfo, currentIsPlaying)
   })
-  TrackPlayer.addEventListener(TPEvent.PlaybackTrackChanged, async info => {
-    // console.log('PlaybackTrackChanged====>', info)
-    global.lx.playerTrackId = await getCurrentTrackId()
-    if (info.track == null) return
+  // iOS 停止、清队列也会发 TrackChanged，只有 QueueEnded 表示自然播完。
+  const ios = Platform.OS == 'ios'
+  TrackPlayer.addEventListener(ios ? TPEvent.PlaybackQueueEnded : TPEvent.PlaybackTrackChanged, async info => {
+    if (ios) {
+      if (isTempId()) return
+    } else {
+      global.lx.playerTrackId = await getCurrentTrackId()
+      if (info.track == null) return
+    }
     if (global.lx.isPlayedStop) return handleExitApp('Timeout Exit')
 
-    // console.log('global.lx.playerTrackId====>', global.lx.playerTrackId)
-    if (isEmpty()) {
+    if (ios || isEmpty()) {
       // console.log('====TEMP PAUSE====')
       await TrackPlayer.pause()
       global.app_event.playerPause()

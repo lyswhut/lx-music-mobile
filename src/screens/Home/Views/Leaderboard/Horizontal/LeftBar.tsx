@@ -1,21 +1,13 @@
-import { forwardRef, useImperativeHandle, useRef } from 'react'
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
 import { View } from 'react-native'
 
-import SourceSelector, {
-  type SourceSelectorType as _SourceSelectorType,
-  // type SourceSelectorProps as _SourceSelectorProps,
-} from '@/components/SourceSelector'
+import { SourcePicker } from '@/components/SourceSelector'
 import BoardsList, { type BoardsListType, type BoardsListProps } from '../BoardsList'
-import { BorderWidths } from '@/theme'
 import { createStyle } from '@/utils/tools'
 import { handleCollect, handlePlay } from '../listAction'
-import boardState, { type InitState } from '@/store/leaderboard/state'
+import boardState from '@/store/leaderboard/state'
 import { useTheme } from '@/store/theme/hook'
 import { getBoardsList } from '@/core/leaderboard'
-
-type Sources = Readonly<InitState['sources']>
-// type SourceSelectorProps = _SourceSelectorProps<Sources>
-type SourceSelectorType = _SourceSelectorType<Sources>
 
 export interface LeftBarProps {
   onChangeList: (source: LX.OnlineSource, id: string) => void
@@ -27,49 +19,41 @@ export interface LeftBarType {
 
 export default forwardRef<LeftBarType, LeftBarProps>(({ onChangeList }, ref) => {
   const theme = useTheme()
-  const sourceSelectorRef = useRef<SourceSelectorType>(null)
+  const [current, setCurrent] = useState<LX.OnlineSource>()
   const boardsListRef = useRef<BoardsListType>(null)
-  const boundInfo = useRef<{ source: LX.OnlineSource, id: string | null }>({ source: 'kw', id: null })
+  const pending = useRef<LX.OnlineSource>()
   useImperativeHandle(ref, () => ({
     setBound(source, listId) {
-      boundInfo.current = { source, id: listId }
-      sourceSelectorRef.current?.setSourceList(boardState.sources, source)
+      pending.current = source
+      setCurrent(source)
       void getBoardsList(source).then(list => {
-        boardsListRef.current?.setList(list, listId)
+        if (pending.current == source) boardsListRef.current?.setList(list, listId)
       })
     },
   }), [])
 
 
   const onSourceChange = (source: LX.OnlineSource) => {
-    boundInfo.current.source = source
+    pending.current = source
     void getBoardsList(source).then(list => {
+      if (pending.current != source) return
       const id = list[0].id
-      requestAnimationFrame(() => {
-        boardsListRef.current?.setList(list, id)
-        requestAnimationFrame(() => {
-          onChangeList(source, id)
-        })
-      })
+      setCurrent(source)
+      boardsListRef.current?.setList(list, id)
+      onChangeList(source, id)
     })
   }
-  const onBoundChange: BoardsListProps['onBoundChange'] = (id) => {
-    boundInfo.current.id = id
-    onChangeList(boundInfo.current.source, id)
+  const onBoundChange: BoardsListProps['onBoundChange'] = id => { onChangeList(current!, id) }
+  const onPlay: BoardsListProps['onPlay'] = id => {
+    const { list, id: activeId } = boardState.listDetailInfo
+    void handlePlay(id, activeId == id ? list : undefined)
   }
-  const onPlay: BoardsListProps['onPlay'] = (id) => {
-    boundInfo.current.id = id
-    void handlePlay(id, boardState.listDetailInfo.list)
-  }
-  const onCollect: BoardsListProps['onCollect'] = (id, name) => {
-    boundInfo.current.id = id
-    void handleCollect(id, name, boundInfo.current.source)
-  }
+  const onCollect: BoardsListProps['onCollect'] = (id, name) => { void handleCollect(id, name, current!) }
 
   return (
-    <View style={{ ...styles.container, borderRightColor: theme['c-list-header-border-bottom'] }}>
+    <View style={[styles.container, { backgroundColor: theme.isDark ? '#ffffff0f' : '#76768010' }]}>
       <View style={styles.selector}>
-        <SourceSelector ref={sourceSelectorRef} onSourceChange={onSourceChange} />
+        {current && <SourcePicker sources={boardState.sources} value={current} onChange={onSourceChange} />}
       </View>
       <BoardsList
         ref={boardsListRef}
@@ -84,15 +68,20 @@ export default forwardRef<LeftBarType, LeftBarProps>(({ onChangeList }, ref) => 
 const styles = createStyle({
   container: {
     flexDirection: 'column',
-    width: '26%',
-    maxWidth: 180,
-    minWidth: 110,
-    flexGrow: 0,
-    flexShrink: 0,
-    borderRightWidth: BorderWidths.normal,
+    width: '27%',
+    maxWidth: 236,
+    minWidth: 132,
+    marginHorizontal: 8,
+    marginVertical: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+    borderRadius: 24,
+    overflow: 'hidden',
   },
   selector: {
-    height: 38,
+    height: 48,
+    flexDirection: 'row',
+    justifyContent: 'center',
   },
 })
 

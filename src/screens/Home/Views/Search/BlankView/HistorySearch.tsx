@@ -1,8 +1,9 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { TouchableOpacity, View } from 'react-native'
 import { type InitState } from '@/store/hotSearch/state'
 import Button from '@/components/common/Button'
 import Text from '@/components/common/Text'
+import { haptic } from '@/utils/haptics'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
@@ -15,17 +16,26 @@ export type List = NonNullable<InitState['sourceList'][keyof InitState['sourceLi
 const ListItem = ({ keyword, onSearch, onRemove }: {
   keyword: string
   onSearch: (keyword: string) => void
-  onRemove: (keyword: string) => void
+  onRemove: () => void
 }) => {
   const theme = useTheme()
+  const t = useI18n()
   return (
-    <Button
-      style={{ ...styles.button, backgroundColor: theme['c-button-background'] }}
-      onPress={() => { onSearch(keyword) }}
-      onLongPress={() => { onRemove(keyword) }}
-    >
-      <Text color={theme['c-button-font']} size={13}>{keyword}</Text>
-    </Button>
+    <View style={[styles.chip, { backgroundColor: theme['c-050'] }]}>
+      <Button
+        style={styles.button}
+        onPress={() => { onSearch(keyword) }}
+        onLongPress={() => {
+          haptic.longPress()
+          onRemove()
+        }}
+      >
+        <Text size={13} numberOfLines={1}>{keyword}</Text>
+      </Button>
+      <Button style={styles.remove} accessibilityRole="button" accessibilityLabel={`${t('delete')} ${keyword}`} onPress={onRemove}>
+        <Icon name="close" color={theme['c-600']} size={12} />
+      </Button>
+    </View>
   )
 }
 
@@ -54,7 +64,7 @@ export default forwardRef<HistorySearchType, HistorySearchProps>((props, ref) =>
     show() {
       void getSearchHistory().then((list) => {
         if (isUnmountedRef.current) return
-        setList(list)
+        setList([...list])
       })
     },
   }), [])
@@ -64,29 +74,26 @@ export default forwardRef<HistorySearchType, HistorySearchProps>((props, ref) =>
     setList([])
   }
 
-  const handleRemove = useCallback((keyword: string) => {
-    setList(list => {
-      list = [...list]
-      const index = list.indexOf(keyword)
-      list.splice(index, 1)
-      removeHistoryWord(index)
-      return list
-    })
-  }, [])
+  const handleRemove = (index: number) => {
+    removeHistoryWord(index)
+    setList(list.filter((_, i) => i != index))
+  }
 
   return (
     list.length
       ? (
           <View>
             <View style={styles.titleContent}>
-              <Text size={16}>{t('search_history_search')}</Text>
+              <Text size={20} style={styles.title}>{t('search_history_search')}</Text>
               <TouchableOpacity onPress={handleClear} style={styles.titleBtn}>
-                <Icon name="eraser" color={theme['c-300']} size={14} />
+                <Icon name="eraser" color={theme['c-600']} size={17} />
               </TouchableOpacity>
             </View>
             <View style={styles.list}>
               {
-                list.map(keyword => <ListItem keyword={keyword} key={keyword} onSearch={props.onSearch} onRemove={handleRemove} />)
+                list.map((keyword, index) => (
+                  <ListItem keyword={keyword} key={keyword} onSearch={props.onSearch} onRemove={() => { handleRemove(index) }} />
+                ))
               }
             </View>
           </View>
@@ -98,17 +105,17 @@ export default forwardRef<HistorySearchType, HistorySearchProps>((props, ref) =>
 
 const styles = createStyle({
   titleContent: {
-    paddingTop: 15,
+    paddingTop: 13,
+    justifyContent: 'space-between',
     flexDirection: 'row',
     alignItems: 'center',
   },
   title: {
-    // paddingLeft: 15,
-    // paddingBottom: 5,
+    fontWeight: 'bold',
   },
   titleBtn: {
     marginLeft: 10,
-    padding: 5,
+    padding: 10,
   },
   list: {
     // paddingLeft: 15,
@@ -117,14 +124,23 @@ const styles = createStyle({
     flexWrap: 'wrap',
     // paddingBottom: 15,
   },
+  chip: {
+    maxWidth: '100%',
+    flexDirection: 'row',
+    overflow: 'hidden',
+    minHeight: 36,
+    borderRadius: 22,
+    marginRight: 8,
+    marginTop: 9,
+  },
   button: {
-    textAlign: 'center',
-    paddingLeft: 10,
-    paddingRight: 10,
-    paddingTop: 5,
-    paddingBottom: 5,
-    borderRadius: 4,
-    marginRight: 10,
-    marginTop: 8,
+    flexShrink: 1,
+    paddingLeft: 14,
+    justifyContent: 'center',
+  },
+  remove: {
+    width: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 })

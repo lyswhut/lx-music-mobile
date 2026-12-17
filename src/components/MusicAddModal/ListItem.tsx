@@ -1,56 +1,55 @@
-import { View } from 'react-native'
-import Button from '@/components/common/Button'
+import { StyleSheet, View } from 'react-native'
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons'
+import Image from '@/components/common/Image'
+import SpringPressable from '@/components/common/SpringPressable'
 import Text from '@/components/common/Text'
-import { BorderWidths } from '@/theme'
-import { createStyle, toast } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
-import { useMusicExistsList } from '@/store/list/hook'
+import { LIST_IDS } from '@/config/constant'
+import { useI18n } from '@/lang'
+import { useMusicList } from '@/store/list/hook'
+import { usePlaylistCover } from '@/core/playlistCover'
+import { useGlassColors } from '@/components/common/Glass'
 
-export default ({ listInfo, onPress, musicInfo, width }: {
-  listInfo: LX.List.MyListInfo
-  onPress: (listInfo: LX.List.MyListInfo) => void
-  musicInfo: LX.Music.MusicInfo
-  width: number
-}) => {
-  const theme = useTheme()
-  const isExists = useMusicExistsList(listInfo, musicInfo)
+interface Props {
+  list: LX.List.MyListInfo
+  song?: LX.Music.MusicInfo
+  disabled: boolean
+  onSelect: (id: string) => void
+}
 
-  const handlePress = () => {
-    if (isExists) {
-      toast(global.i18n.t('list_add_tip_exists'))
-      return
-    }
-    onPress(listInfo)
-  }
-
+export default ({ list, song, disabled, onSelect }: Props) => {
+  const t = useI18n()
+  const { theme, accent, divider } = useGlassColors()
+  const songs = useMusicList(list.id)
+  const exists = song && songs.some(item => item.id == song.id)
+  const icon = list.id == LIST_IDS.LOVE ? 'favorite' : 'queue-music'
+  const { art } = usePlaylistCover(list.id, songs[0])
+  const detail = exists ? t('list_sheet_exists') : t('library_count', { n: songs.length })
   return (
-    <View style={{ ...styles.listItem, width }}>
-      <Button
-        style={{ ...styles.button, backgroundColor: theme['c-button-background'], borderColor: theme['c-primary-light-400-alpha-300'], opacity: isExists ? 0.4 : 1 }}
-        onPress={handlePress}
-      >
-        <Text numberOfLines={1} size={14} color={theme['c-button-font']}>{listInfo.name}</Text>
-      </Button>
-    </View>
+    <SpringPressable accessibilityRole="button" accessibilityLabel={`${list.name} · ${detail}`}
+      disabled={disabled} onPress={() => { onSelect(list.id) }} contentStyle={styles.row} scaleTo={0.98}>
+      {art && list.id != LIST_IDS.LOVE
+        ? <Image style={styles.icon} url={art} />
+        : <View style={[styles.icon, { backgroundColor: theme['c-primary-alpha-900'] }]}>
+            <MaterialIcons name={icon} size={21} color={accent} />
+          </View>}
+      <View style={[styles.body, { borderBottomColor: divider }]}>
+        <Text size={16} style={styles.label} numberOfLines={1}>{list.name}</Text>
+        <Text size={13} color={theme['c-650']} numberOfLines={1}>{detail}</Text>
+      </View>
+    </SpringPressable>
   )
 }
 
-export const styles = createStyle({
-  listItem: {
-    // width: '50%',
-    paddingRight: 13,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-  },
-  button: {
-    height: 36,
-    paddingLeft: 10,
-    paddingRight: 10,
-    marginRight: 10,
-    marginBottom: 10,
-    borderRadius: 4,
-    width: '100%',
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  icon: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  body: {
+    flex: 1,
+    minHeight: 54,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: BorderWidths.normal1,
+    gap: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  label: { flex: 1, fontWeight: '500' },
 })

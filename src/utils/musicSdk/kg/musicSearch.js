@@ -11,6 +11,27 @@ export default {
     const searchRequest = httpFetch(`https://songsearch.kugou.com/song_search_v2?keyword=${encodeURIComponent(str)}&page=${page}&pagesize=${limit}&userid=0&clientver=&platform=WebFilter&filter=2&iscorrection=1&privilege_filter=0&area_code=1`)
     return searchRequest.promise.then(({ body }) => body)
   },
+  async searchForPlayback(query) {
+    const url = `https://msearch.kugou.com/api/v3/search/song?format=json&keyword=${encodeURIComponent(query)}&page=1&pagesize=20&showtype=1`
+    const { body } = await httpFetch(url, { timeout: 3000 }).promise
+    if (body?.status !== 1 || !Array.isArray(body.data?.info)) throw new Error('KuGou search failed')
+    const list = body.data.info.filter(item => item.audio_id && item.hash && item.songname).map(item => this.filterData({
+      Audioid: item.audio_id,
+      OriSongName: item.songname,
+      Singers: item.singername,
+      AlbumID: item.album_id,
+      AlbumName: item.album_name,
+      Duration: item.duration,
+      FileHash: item.hash,
+      FileSize: item.filesize,
+      HQFileHash: item['320hash'],
+      HQFileSize: item['320hash'] ? item['320filesize'] : 0,
+      SQFileHash: item.sqhash,
+      SQFileSize: item.sqhash ? item.sqfilesize : 0,
+      ResFileSize: 0,
+    }))
+    return { list }
+  },
   filterData(rawData) {
     const types = []
     const _types = {}
@@ -51,11 +72,13 @@ export default {
       name: decodeName(`${rawData.OriSongName}${rawData.Suffix ? ` ${rawData.Suffix}` : ''}`),
       albumName: decodeName(rawData.AlbumName),
       albumId: rawData.AlbumID,
+      composer: rawData.Composer,
+      genre: rawData.Genre,
       songmid: rawData.Audioid,
       source: 'kg',
       interval: formatPlayTime(rawData.Duration),
       _interval: rawData.Duration,
-      img: null,
+      img: rawData.Image ? rawData.Image.replace('{size}', '480').replace(/^http:/, 'https:') : null,
       lrc: null,
       otherSource: null,
       hash: rawData.FileHash,

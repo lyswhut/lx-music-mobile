@@ -1,15 +1,35 @@
-import { Dimensions, StatusBar } from 'react-native'
-import { getWindowSize as getWindowSizeRaw } from './nativeModules/utils'
-// import { log } from './log'
+import { useSyncExternalStore } from 'react'
+import { Dimensions, Platform, StatusBar } from 'react-native'
+import { getSafeAreaInsetsSync, getWindowSize as getWindowSizeRaw, type SafeAreaInsets } from './nativeModules/utils'
 
 export type SizeHandler = (size: { width: number, height: number }) => void
-export const getWindowSize = async() => {
-  return getWindowSizeRaw().then((size) => {
-    const scale = Dimensions.get('window').scale
-    size.width = size.width / scale
-    size.height = size.height / scale
-    return size
-  })
+export const getWindowSize = async(initial = false) => {
+  let size
+  try {
+    size = await getWindowSizeRaw()
+  } catch {
+    return Dimensions.get('window')
+  }
+  const window = Dimensions.get('window')
+  if (size?.width && size.height) return { width: size.width / window.scale, height: size.height / window.scale }
+  // Android can report zero pixels before the activity attaches.
+  if (initial && Platform.OS == 'android') {
+    return { width: Math.round(window.width), height: Math.round(window.height) + (StatusBar.currentHeight ?? 0) }
+  }
+  return window
+}
+
+let insets = Platform.OS == 'ios' ? getSafeAreaInsetsSync() : { top: 0, bottom: 0, left: 0, right: 0 }
+const insetListeners = new Set<() => void>()
+const subscribeInsets = (listener: () => void) => {
+  insetListeners.add(listener)
+  return () => { insetListeners.delete(listener) }
+}
+export const useSafeAreaInsets = () => useSyncExternalStore(subscribeInsets, () => insets)
+export const setSafeAreaInsets = (next: SafeAreaInsets) => {
+  if (insets.top == next.top && insets.bottom == next.bottom && insets.left == next.left && insets.right == next.right) return
+  insets = next
+  for (const listener of insetListeners) listener()
 }
 
 export const windowSizeTools = {
@@ -29,30 +49,8 @@ export const windowSizeTools = {
     }
   },
   async init() {
-    // Dimensions.addEventListener('change', () => {
-    //   void getWindowSize().then((size) => {
-    //     if (!size.width) return
-    //     const scale = Dimensions.get('screen').scale
-    //     size.width = Math.round(size.width / scale)
-    //     size.height = Math.round(size.height / scale) + (StatusBar.currentHeight ?? 0)
-    //     this.size = size
-    //     for (const handler of this.listeners) handler(size)
-    //   })
-    // })
-    const size = await getWindowSize()
-    // log.info('win size', size)
-    if (size.width) {
-      this.size = size
-    } else {
-      const window = Dimensions.get('window')
-      // log.info('Dimensions window size', window)
-      this.size = {
-        width: Math.round(window.width),
-        height: Math.round(window.height) + (StatusBar.currentHeight ?? 0),
-      }
-    }
-    // console.log('init windowSizeTools')
-    return size
+    this.size = await getWindowSize(true)
+    return this.size
   },
   setWindowSize(width: number, height: number) {
     this.size = {

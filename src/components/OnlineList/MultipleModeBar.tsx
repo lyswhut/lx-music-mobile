@@ -1,160 +1,140 @@
-import { useState, useRef, useCallback, useMemo, forwardRef, useImperativeHandle } from 'react'
-import { Animated, View, TouchableOpacity } from 'react-native'
-
+import { createContext, type MutableRefObject, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { StyleSheet, TouchableOpacity, View } from 'react-native'
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons'
+import { useDockInset } from '@/components/BottomDock'
+import Glass, { useGlassColors } from '@/components/common/Glass'
 import Text from '@/components/common/Text'
-import Button from '@/components/common/Button'
-import { useTheme } from '@/store/theme/hook'
-import { createStyle } from '@/utils/tools'
-import { BorderWidths } from '@/theme'
-import { scaleSizeH } from '@/utils/pixelRatio'
+import { downloadSongs } from '@/core/music/offline'
+import { useI18n } from '@/lang'
+import { useBackHandler } from '@/utils/hooks/useBackHandler'
+import { toast } from '@/utils/tools'
 
-export type SelectMode = 'single' | 'range'
+type Song = LX.Music.MusicInfo
 
-export const MULTI_SELECT_BAR_HEIGHT = scaleSizeH(40)
+// The home header is outside the pager. Its back button follows the active list's back handler.
+export const SelectionBack = createContext<MutableRefObject<(() => void) | null> | null>(null)
 
-export interface MultipleModeBarProps {
-  onSwitchMode: (mode: SelectMode) => void
-  onSelectAll: (isAll: boolean) => void
-  onExitSelectMode: () => void
-}
-export interface MultipleModeBarType {
-  show: () => void
-  setIsSelectAll: (isAll: boolean) => void
-  setSwitchMode: (mode: SelectMode) => void
-  exitSelectMode: () => void
-}
+export const useSongSelection = <T extends Song>(tracks: T[]) => {
+  // null is normal mode. An empty set keeps the controls available after deselecting all.
+  const [ids, setIds] = useState<Set<string> | null>(null)
+  const anchor = useRef('')
+  const exit = useCallback(() => { setIds(null) }, [])
+  const selected = useMemo(() => {
+    if (!ids) return []
+    const songs = new Map<string, T>()
+    for (const track of tracks) {
+      if (ids.has(track.id)) songs.set(track.id, track)
+    }
+    return Array.from(songs.values())
+  }, [ids, tracks])
 
-export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(({ onSelectAll, onSwitchMode, onExitSelectMode }, ref) => {
-  // const isGetDetailFailedRef = useRef(false)
-  const [visible, setVisible] = useState(false)
-  const [animatePlayed, setAnimatPlayed] = useState(true)
-  const animFade = useRef(new Animated.Value(0)).current
-  const animTranslateY = useRef(new Animated.Value(0)).current
-  const [selectMode, setSelectMode] = useState<SelectMode>('single')
-  const [isSelectAll, setIsSelectAll] = useState(false)
-  const theme = useTheme()
-
-  useImperativeHandle(ref, () => ({
-    show() {
-      handleShow()
-    },
-    setIsSelectAll(isAll) {
-      setIsSelectAll(isAll)
-    },
-    setSwitchMode(mode: SelectMode) {
-      setSelectMode(mode)
-    },
-    exitSelectMode() {
-      handleHide()
-    },
-  }))
-
-  const handleShow = useCallback(() => {
-    // console.log('show List')
-    setVisible(true)
-    setAnimatPlayed(false)
-    requestAnimationFrame(() => {
-      animTranslateY.setValue(20)
-
-      Animated.parallel([
-        Animated.timing(animFade, {
-          toValue: 0.92,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(animTranslateY, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start(() => {
-        setAnimatPlayed(true)
-      })
+  const toggle = (item: T) => {
+    anchor.current = item.id
+    setIds(prev => {
+      const next = new Set(prev)
+      if (!next.delete(item.id)) next.add(item.id)
+      return next
     })
-  }, [animFade, animTranslateY])
-
-  const handleHide = useCallback(() => {
-    setAnimatPlayed(false)
-    Animated.parallel([
-      Animated.timing(animFade, {
-        toValue: 0,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-      Animated.timing(animTranslateY, {
-        toValue: 20,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start(finished => {
-      if (!finished) return
-      setVisible(false)
-      setAnimatPlayed(true)
+  }
+  const longPress = useCallback((item: T) => {
+    // A second long press selects a range without changing how ordinary taps work.
+    const from = anchor.current
+    anchor.current = item.id
+    setIds(prev => {
+      const start = prev?.has(from) ? tracks.findIndex(row => row.id == from) : -1
+      if (start < 0) return new Set([item.id])
+      const end = tracks.findIndex(row => row.id == item.id)
+      const range = tracks.slice(Math.min(start, end), Math.max(start, end) + 1)
+      return new Set(range.map(row => row.id))
     })
-  }, [animFade, animTranslateY])
+  }, [tracks])
+  const all = !!ids && tracks.every(item => ids.has(item.id))
+  const toggleAll = () => { setIds(new Set(all ? [] : tracks.map(item => item.id))) }
+  return { ids, selected, all, toggle, toggleAll, longPress, exit }
+}
 
+export const SelectionMark = ({ checked }: { checked: boolean }) => {
+  const { theme, accent: color } = useGlassColors()
+  return (
+    <View style={[styles.mark, { borderColor: checked ? color : theme['c-450'], backgroundColor: checked ? color : 'transparent' }]}>
+      {checked && <View style={[styles.tick, { borderColor: theme.isDark ? '#202128' : '#fff' }]} />}
+    </View>
+  )
+}
 
-  const animaStyle = useMemo(() => ({
-    ...styles.container,
-    height: MULTI_SELECT_BAR_HEIGHT,
-    // backgroundColor: theme['c-content-background'],
-    borderBottomColor: theme['c-border-background'],
-    opacity: animFade, // Bind opacity to animated value
-    transform: [
-      { translateY: animTranslateY },
-    ],
-  }), [animFade, animTranslateY, theme])
+export const MULTI_SELECT_BAR_HEIGHT = 96
 
-  const handleSelectAll = useCallback(() => {
-    const selectAll = !isSelectAll
-    setIsSelectAll(selectAll)
-    onSelectAll(selectAll)
-  }, [isSelectAll, onSelectAll])
+interface Props {
+  selection: Pick<ReturnType<typeof useSongSelection>, 'selected' | 'all' | 'toggleAll' | 'exit'>
+  onAdd: () => void
+  onRemove?: () => void
+  onMore: () => void
+}
 
-  const component = useMemo(() => {
-    return (
-      <Animated.View style={animaStyle}>
-        <View style={styles.switchBtn}>
-          <Button onPress={() => { onSwitchMode('single') }} style={{ ...styles.btn, backgroundColor: selectMode == 'single' ? theme['c-button-background'] : 'rgba(0,0,0,0)' }}>
-            <Text color={theme['c-button-font']}>{global.i18n.t('list_select_single')}</Text>
-          </Button>
-          <Button onPress={() => { onSwitchMode('range') }} style={{ ...styles.btn, backgroundColor: selectMode == 'range' ? theme['c-button-background'] : 'rgba(0,0,0,0)' }}>
-            <Text color={theme['c-button-font']}>{global.i18n.t('list_select_range')}</Text>
-          </Button>
-        </View>
-        <TouchableOpacity onPress={handleSelectAll} style={styles.btn}>
-          <Text color={theme['c-button-font']}>{global.i18n.t(isSelectAll ? 'list_select_unall' : 'list_select_all')}</Text>
+export default ({ selection: { selected, all, toggleAll, exit }, onAdd, onRemove, onMore }: Props) => {
+  const t = useI18n()
+  const { theme, accent, divider } = useGlassColors()
+  const inset = useDockInset()
+  const headerBack = useContext(SelectionBack)
+  const disabled = !selected.length
+  useBackHandler(useCallback(() => { exit(); return true }, [exit]))
+  useEffect(() => {
+    if (headerBack) headerBack.current = exit
+    global.state_event.on('navActiveIdUpdated', exit)
+    global.state_event.on('componentIdsUpdated', exit)
+    return () => {
+      if (headerBack) headerBack.current = null
+      global.state_event.off('navActiveIdUpdated', exit)
+      global.state_event.off('componentIdsUpdated', exit)
+    }
+  }, [exit, headerBack])
+
+  const download = () => {
+    exit()
+    toast(t('music_saving'))
+    void downloadSongs(selected).then(counts => { toast(t('list_selection_download_result', counts), 'long') })
+  }
+  return (
+    <View style={[styles.bar, { bottom: inset + 4, backgroundColor: theme.isDark ? '#23242bec' : '#fbfbfdec' }]}>
+      <Glass radius={22} variant="sheet" />
+      <View style={styles.row}>
+        <Text accessibilityLiveRegion="polite" numberOfLines={1} size={15} style={styles.count}>{t('list_selection_count', { num: selected.length })}</Text>
+        <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={toggleAll}>
+          <Text color={accent} size={14}>{t(all ? 'list_selection_none' : 'list_select_all')}</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={onExitSelectMode} style={styles.btn}>
-          <Text color={theme['c-button-font']}>{global.i18n.t('list_select_cancel')}</Text>
+        <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={exit}>
+          <Text size={14}>{t('list_selection_exit')}</Text>
         </TouchableOpacity>
-      </Animated.View>
-    )
-  }, [animaStyle, selectMode, theme, handleSelectAll, isSelectAll, onExitSelectMode, onSwitchMode])
+      </View>
+      <View style={[styles.row, styles.actions, { borderColor: divider, opacity: disabled ? 0.4 : 1 }]}>
+        <TouchableOpacity accessibilityRole="button" disabled={disabled} style={styles.action} onPress={onAdd}>
+          <MaterialIcons name="add" color={accent} size={21} />
+          <Text numberOfLines={1} size={14} color={accent} style={styles.label}>{t('list_sheet_add')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" disabled={disabled} style={styles.action} onPress={download}>
+          <MaterialIcons name="file-download" color={theme['c-font']} size={19} />
+          <Text numberOfLines={1} size={14} style={styles.label}>{t('list_selection_download')}</Text>
+        </TouchableOpacity>
+        {onRemove && <TouchableOpacity accessibilityRole="button" disabled={disabled} style={styles.action} onPress={onRemove}>
+          <Text numberOfLines={1} size={14} style={styles.label}>{t('list_remove')}</Text>
+        </TouchableOpacity>}
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('list_selection_more')} disabled={disabled}
+          style={styles.button} onPress={onMore}>
+          <MaterialIcons name="more-horiz" color={theme['c-font']} size={22} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  )
+}
 
-  return !visible && animatePlayed ? null : component
-})
-
-const styles = createStyle({
-  container: {
-    flex: 1,
-    position: 'absolute',
-    left: 0,
-    bottom: 0,
-    width: '100%',
-    // height: 40,
-    flexDirection: 'row',
-    borderBottomWidth: BorderWidths.normal,
-  },
-  switchBtn: {
-    flexDirection: 'row',
-    flex: 1,
-  },
-  btn: {
-    // flex: 1,
-    paddingLeft: 18,
-    paddingRight: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+const styles = StyleSheet.create({
+  bar: { position: 'absolute', left: 16, right: 16, borderRadius: 22, paddingHorizontal: 8, elevation: 6, shadowColor: '#332337' },
+  row: { flexDirection: 'row', alignItems: 'center', height: 44 },
+  count: { flex: 1, marginLeft: 10, fontWeight: '600' },
+  actions: { borderTopWidth: StyleSheet.hairlineWidth },
+  button: { minWidth: 44, paddingHorizontal: 10, height: 44, alignItems: 'center', justifyContent: 'center' },
+  action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 44, gap: 3 },
+  label: { flexShrink: 1, fontWeight: '500' },
+  mark: { width: 21, height: 21, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginHorizontal: 14 },
+  tick: { width: 6, height: 11, borderRightWidth: 2, borderBottomWidth: 2, marginTop: -2, transform: [{ rotate: '45deg' }] },
 })

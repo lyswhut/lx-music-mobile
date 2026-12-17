@@ -204,8 +204,16 @@ export default {
       if (!result || result.code !== '000000') return Promise.reject(new Error(result ? result.info : '搜索失败'))
       const songResultData = result.songResultData || { resultList: [], totalCount: 0 }
 
-      let list = this.filterData(songResultData.resultList)
-      if (list == null) return this.search(str, page, limit, retryNum)
+      const list = this.filterData(songResultData.resultList)
+      // 咪咕无匹配时会返回缓存的热歌榜。保留能匹配关键词的缓存结果。
+      if (songResultData.isFromCache == '1') {
+        const terms = str.toLowerCase().trim().split(/\s+/)
+        const matches = list.some(song => {
+          const text = [song.name, song.singer, song.albumName].join(' ').toLowerCase()
+          return terms.every(term => text.includes(term))
+        })
+        if (!matches) return { list: [], allPage: 0, limit, total: 0, source: 'mg' }
+      }
 
       this.total = parseInt(songResultData.totalCount)
       this.page = page

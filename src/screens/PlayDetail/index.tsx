@@ -1,30 +1,28 @@
 import { useEffect } from 'react'
-// import { View, StyleSheet } from 'react-native'
-import { useHorizontalMode } from '@/utils/hooks'
+import { useWindowDimensions } from 'react-native'
 
-import Vertical from './Vertical'
-import Horizontal from './Horizontal'
+import PlayerSheet from './PlayerSheet'
+import PlayerLayout from './Vertical'
 import PageContent from '@/components/PageContent'
 import StatusBar from '@/components/common/StatusBar'
-import { setComponentId } from '@/core/common'
+import { setComponentId, removeComponentId } from '@/core/common'
 import { COMPONENT_IDS } from '@/config/constant'
 
 export default ({ componentId }: { componentId: string }) => {
-  const isHorizontalMode = useHorizontalMode()
+  const { width, height } = useWindowDimensions()
+  const layout = width >= 840 ? 'wide' : width >= 600 ? 'medium' : 'narrow'
 
   useEffect(() => {
     setComponentId(COMPONENT_IDS.playDetail, componentId)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    return () => { removeComponentId(componentId) }
+  }, [componentId])
 
   return (
-    <PageContent>
-      <StatusBar />
-      {
-        isHorizontalMode
-          ? <Horizontal componentId={componentId} />
-          : <Vertical componentId={componentId} />
-      }
-    </PageContent>
+    <PlayerSheet componentId={componentId}>
+      <PageContent>
+        <StatusBar />
+        <PlayerLayout componentId={componentId} layout={layout} compact={height < 520} />
+      </PageContent>
+    </PlayerSheet>
   )
 }

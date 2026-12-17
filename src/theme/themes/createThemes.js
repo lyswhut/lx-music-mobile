@@ -6,6 +6,23 @@ const { createThemeColors } = require('./utils')
 
 const defaultThemes = [
   {
+    id: 'liquid',
+    name: '樱红流光',
+    isDark: false,
+    config: {
+      primary: 'rgb(224, 34, 73)',
+      font: 'rgb(26, 26, 29)',
+      'c-app-background': 'rgba(255, 255, 255, 0.98)',
+      'c-main-background': 'rgb(255, 255, 255)',
+      'bg-image': '',
+      'bg-image-position': 'center',
+      'bg-image-size': 'cover',
+      'c-badge-primary': 'var(c-primary)',
+      'c-badge-secondary': '#00a992',
+      'c-badge-tertiary': '#de8a26',
+    },
+  },
+  {
     id: 'green',
     name: '绿意盎然',
     isDark: false,

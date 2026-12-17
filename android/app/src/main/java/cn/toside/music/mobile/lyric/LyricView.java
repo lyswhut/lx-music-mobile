@@ -66,7 +66,7 @@ public class LyricView extends Activity implements View.OnTouchListener {
 
   private int maxLineNum = 5;
   // private float lineHeight = 1;
-  private String currentLyric = "LX Music ^-^";
+  private String currentLyric;
   private ArrayList<String> currentExtendedLyrics = new ArrayList<>();
 
   private int mLastRotation;
@@ -77,6 +77,7 @@ public class LyricView extends Activity implements View.OnTouchListener {
 
   LyricView(ReactApplicationContext reactContext, LyricEvent lyricEvent) {
     this.reactContext = reactContext;
+    currentLyric = reactContext.getString(R.string.app_name);
     this.lyricEvent = lyricEvent;
     fixViewPositionHandler = new Handler();
   }

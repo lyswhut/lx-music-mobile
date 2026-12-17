@@ -1,6 +1,7 @@
 export const HEADER_HEIGHT = 42
 export const LIST_ITEM_HEIGHT = 54
 export const LIST_SCROLL_POSITION_KEY = '__LIST_SCROLL_POSITION_KEY__'
+export const PLAYBACK_SOURCE_ORDER = ['tx', 'wy', 'kg', 'kw'] as const
 
 export const SPLIT_CHAR = {
   DISLIKE_NAME: '@',
@@ -98,16 +99,18 @@ export const storageDataPrefixOld = {
 export const APP_PROVIDER_NAME = 'cn.toside.music.mobile.provider'
 
 
-export const NAV_MENUS = [
-  { id: 'nav_search', icon: 'search-2' },
-  { id: 'nav_songlist', icon: 'album' },
-  { id: 'nav_top', icon: 'leaderboard' },
-  { id: 'nav_love', icon: 'love' },
-  // { id: 'download', icon: 'download-2' },
-  { id: 'nav_setting', icon: 'setting' },
+export const HOME_TABS = [
+  { id: 'nav_today', icon: 'home' },
+  { id: 'nav_top', icon: 'equalizer' },
+  { id: 'nav_library', icon: 'library-music' },
 ] as const
 
-export type NAV_ID_Type = typeof NAV_MENUS[number]['id']
+export type HomeTab = typeof HOME_TABS[number]['id'] | 'nav_search'
+export type NAV_ID_Type = HomeTab | 'nav_stats' | 'nav_songlist' | 'nav_love' | 'nav_setting'
+
+export const homeTabId = (id: NAV_ID_Type): HomeTab => {
+  return id == 'nav_today' || id == 'nav_top' || id == 'nav_search' ? id : 'nav_library'
+}
 
 export const LXM_FILE_EXT_RXP = ['json', 'lxmc', 'bin']
 export const USER_API_SOURCE_FILE_EXT_RXP = ['js']
@@ -130,8 +133,8 @@ export const MUSIC_TOGGLE_MODE_LIST = [
 
 export const DEFAULT_SETTING = {
   leaderboard: {
-    source: 'kw' as LX.OnlineSource,
-    boardId: 'kw__16',
+    source: PLAYBACK_SOURCE_ORDER[0] as LX.OnlineSource,
+    boardId: 'tx__4',
   },
 
   songList: {
@@ -144,11 +147,10 @@ export const DEFAULT_SETTING = {
   search: {
     temp_source: 'kw' as LX.OnlineSource,
     source: 'all' as LX.OnlineSource | 'all',
-    type: 'music' as 'music' | 'songlist',
   },
 
   viewPrevState: {
-    id: 'nav_search' as NAV_ID_Type,
+    id: 'nav_today' as NAV_ID_Type,
     // query: {},
   },
 }

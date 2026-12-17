@@ -1,5 +1,5 @@
 import { isActive } from '@/utils/tools'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import state, { type InitState } from './state'
 
 export const usePlayerMusicInfo = () => {
@@ -53,6 +53,13 @@ export const useStatusText = () => {
 
   return value
 }
+
+const subscribePlayback = (notify: () => void) => {
+  global.state_event.on('playStateChanged', notify)
+  return () => { global.state_event.off('playStateChanged', notify) }
+}
+
+export const useHasPlayed = () => useSyncExternalStore(subscribePlayback, () => state.hasPlayed)
 
 export const useIsPlay = () => {
   const [value, update] = useState(state.isPlay)

@@ -17,6 +17,8 @@ const state: InitState = {
 }
 
 
+export const isIkunApi = (id: string) => state.list.some(api => api.id == id && /^ikun音源/i.test(api.name))
+
 export {
   state,
 }

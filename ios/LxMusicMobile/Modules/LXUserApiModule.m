@@ -152,7 +152,7 @@ RCT_EXPORT_MODULE(UserApiModule)
   _context.exceptionHandler = ^(JSContext *context, JSValue *exception) {
     [weakSelf recordException:exception];
   };
-  JSValue *console = [JSValue newObjectInContext:_context];
+  JSValue *console = [JSValue valueWithNewObjectInContext:_context];
   for (NSString *level in @[@"log", @"info", @"warn", @"error"]) {
     console[level] = ^{
       NSMutableArray *parts = [NSMutableArray array];

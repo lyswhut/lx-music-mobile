@@ -112,14 +112,18 @@ const registerPlaybackService = async() => {
     // console.log('currentIsPlaying', currentIsPlaying, global.lx.playInfo.isPlaying)
     // void updateMetaData(global.lx.store_playMusicInfo.musicInfo, currentIsPlaying)
   })
-  TrackPlayer.addEventListener(TPEvent.PlaybackTrackChanged, async info => {
-    // console.log('PlaybackTrackChanged====>', info)
-    global.lx.playerTrackId = await getCurrentTrackId()
-    if (info.track == null) return
+  // iOS 停止、清队列也会发 TrackChanged，只有 QueueEnded 表示自然播完。
+  const ios = Platform.OS == 'ios'
+  TrackPlayer.addEventListener(ios ? TPEvent.PlaybackQueueEnded : TPEvent.PlaybackTrackChanged, async info => {
+    if (ios) {
+      if (isTempId()) return
+    } else {
+      global.lx.playerTrackId = await getCurrentTrackId()
+      if (info.track == null) return
+    }
     if (global.lx.isPlayedStop) return handleExitApp('Timeout Exit')
 
-    // console.log('global.lx.playerTrackId====>', global.lx.playerTrackId)
-    if (isEmpty()) {
+    if (ios || isEmpty()) {
       // console.log('====TEMP PAUSE====')
       await TrackPlayer.pause()
       global.app_event.playerPause()

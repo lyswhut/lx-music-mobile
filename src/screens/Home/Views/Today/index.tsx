@@ -24,7 +24,7 @@ import { haptic } from '@/utils/haptics'
 import { useReducedMotion } from '@/utils/hooks/useReducedMotion'
 import { useNetworkState } from '@/utils/network'
 import { useResponsive } from '@/utils/responsive'
-import { toast } from '@/utils/tools'
+import { isIOS, toast } from '@/utils/tools'
 import { useI18n } from '@/lang'
 import { ImmersiveTodayContext } from '../../Vertical/Header'
 import RecentTracks, { AlbumRail } from '../RecentTracks'
@@ -93,6 +93,8 @@ const Today = () => {
   }).current
   const reduced = useReducedMotion()
   const inset = useDockInset()
+  const contentTop = (isIOS ? 0 : topInset) + (immersive ? 8 : 0)
+  const contentBottom = (isIOS ? 0 : inset) + 24
   const { theme, accent, surface, radii, hairline, specularTop } = useGlassColors()
   const t = useI18n()
   const { connected, refresh: refreshNetwork } = useNetworkState()
@@ -304,10 +306,12 @@ const Today = () => {
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true, listener: onScrollJs })}
         scrollEventThrottle={16}
         pointerEvents={opened ? 'none' : 'auto'} importantForAccessibility={opened ? 'no-hide-descendants' : 'auto'}
-        style={styles.page}
-        contentContainerStyle={[styles.content, { maxWidth: contentMaxWidth, paddingHorizontal: gutter, paddingTop: topInset + (immersive ? 8 : 0), paddingBottom: inset + 24 }]}
+        automaticallyAdjustContentInsets={false}
+        contentInsetAdjustmentBehavior="never"
+        style={[styles.page, isIOS && { marginTop: topInset, marginBottom: inset }]}
+        contentContainerStyle={[styles.content, { maxWidth: contentMaxWidth, paddingHorizontal: gutter, paddingTop: contentTop, paddingBottom: contentBottom }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={connected && feed.refreshing} onRefresh={refresh} colors={[accent]} progressViewOffset={topInset + 12} />}
+        refreshControl={<RefreshControl refreshing={connected && feed.refreshing} onRefresh={refresh} colors={[accent]} progressViewOffset={isIOS ? 0 : topInset + 12} />}
       >
         {!isSeasonal && immersive && <ClassicHeader onRefresh={refresh} onEdit={onEdit} />}
         {!isClassic && (

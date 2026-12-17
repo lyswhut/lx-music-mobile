@@ -76,6 +76,8 @@ const buildTracks = (musicInfo: LX.Player.PlayMusic, url?: LX.Player.Track['url'
       // original: { ...musicInfo },
       duration,
     })
+    // iOS 用队列自然播完事件切歌，真曲后面不再追加静音轨。
+    if (Platform.OS == 'ios') return track
   }
   track.push({
     id: `${mInfo.id}__//${Math.random()}__//default`,
@@ -177,7 +179,11 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time:
   const currentTrackIndex = await TrackPlayer.getCurrentTrack()
   await TrackPlayer.add(tracks)
   const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
-  await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
+  // iOS 空队列 add 时已经载入首曲，再 skip 会重新加载。
+  if (Platform.OS != 'ios' || currentTrackIndex != null) {
+    await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
+  }
+  if (Platform.OS == 'ios') global.lx.playerTrackId = track.id
 
   if (currentTrackIndex == null) {
     if (!isTempTrack(track.id as string)) {
@@ -201,8 +207,8 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time:
     }
   }
 
-  if (queue.length > 2) {
-    await removeTracks(Array(queue.length - 2).fill(null).map((_, i) => i))
+  if (queue.length > tracks.length) {
+    await removeTracks(Array(queue.length - tracks.length).fill(null).map((_, i) => i))
   }
 }
 let playPromise = Promise.resolve()

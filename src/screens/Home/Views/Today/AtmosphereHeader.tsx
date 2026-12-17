@@ -8,6 +8,7 @@ import Text from '@/components/common/Text'
 import { getDayPeriod } from '@/core/homeLayout'
 import { type LocalizedText, type SolarTermSnapshot, pickLocaleText } from '@/core/solarTerms'
 import { type WeatherData } from '@/core/weather'
+import { isIOS } from '@/utils/tools'
 import { type Message, useI18n } from '@/lang'
 
 export const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
@@ -181,7 +182,7 @@ export default ({ snapshot, weather, tips, showSeasonal, active, reduced, onOpen
           {weather
             ? <MaterialIcons name={weather.icon} size={14} color={tint} />
             : <AppIcon name={periodIcon} size={13.5} color={tint} accessible={false} />}
-          <Text size={12.5} numberOfLines={1} color={theme['c-650']} style={styles.metaText}>
+          <Text size={12.5} numberOfLines={1} adjustsFontSizeToFit={isIOS} minimumFontScale={0.85} color={theme['c-650']} style={styles.metaText}>
             {dateText}
             {weatherSummary ? ` · ${weatherSummary}` : ''}
           </Text>
@@ -189,7 +190,7 @@ export default ({ snapshot, weather, tips, showSeasonal, active, reduced, onOpen
             <View style={[styles.termDot, { backgroundColor: tint }]} />
             <Text size={11} color={tint} numberOfLines={1} style={styles.termName}>{occasionName}</Text>
           </View>
-          <Text size={11.5} numberOfLines={1} color={theme['c-550']} style={styles.countdown}>{countdown}</Text>
+          <Text size={11.5} numberOfLines={1} adjustsFontSizeToFit={isIOS} minimumFontScale={0.85} color={theme['c-550']} style={styles.countdown}>{countdown}</Text>
           <AppIcon name="chevron-right" size={12} color={theme['c-450']} accessible={false} />
         </SpringPressable>
       </View>
@@ -234,7 +235,7 @@ const styles = StyleSheet.create({
   termChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 1.5, borderRadius: 9 },
   termDot: { width: 4.5, height: 4.5, borderRadius: 2.25 },
   termName: { fontWeight: '700', letterSpacing: 0.1 },
-  countdown: { fontVariant: ['tabular-nums'], fontWeight: '500' },
+  countdown: { flexShrink: isIOS ? 1 : 0, fontVariant: ['tabular-nums'], fontWeight: '500' },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 1 },
   titleWrap: { flex: 1 },
   largeTitle: { fontWeight: '800', letterSpacing: -0.85, includeFontPadding: false },

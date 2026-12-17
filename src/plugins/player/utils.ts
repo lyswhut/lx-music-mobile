@@ -166,6 +166,11 @@ export const removeTracks = async(indexes: number[]) => TrackPlayer.remove(Platf
 
 export const setPlay = async() => TrackPlayer.play()
 export const setStop = async() => {
+  // SwiftAudioEx 的 stop 会清空整个队列。
+  if (Platform.OS == 'ios') {
+    global.lx.playerTrackId = ''
+    return TrackPlayer.stop()
+  }
   await TrackPlayer.stop()
   if (!isEmpty()) await TrackPlayer.skipToNext()
 }

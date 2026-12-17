@@ -29,6 +29,12 @@ jobs:
       - name: Select Xcode 16.2 for React Native 0.73
         if: runner.environment == 'github-hosted'
         run: echo "DEVELOPER_DIR=/Applications/Xcode_16.2.app/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Install the iOS runtime required by Interface Builder
+        if: runner.environment == 'github-hosted'
+        run: |
+          if ! xcrun simctl list runtimes available | grep -q '^iOS 18\.2 '; then
+            xcodebuild -downloadPlatform iOS -buildVersion 18.2
+          fi
       - name: Install JavaScript dependencies
         env:
           GIT_CONFIG_COUNT: '1'

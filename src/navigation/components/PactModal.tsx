@@ -23,8 +23,8 @@ const Content = () => {
         <Text selectable style={styles.text} >词语约定：本协议中的“本软件”指「云商音乐」移动版；“使用者”指同意并使用本软件的用户；“第三方音乐平台”指各公开音乐服务平台；“版权数据”指包括但不限于图像、音频、曲目名称等他人享有版权的数据。{'\n'}</Text>
         <Text selectable style={styles.bold} >一、数据来源{'\n'}</Text>
         <Text selectable style={styles.text} >1.1 本软件的公开元数据检索能力来自各平台公开接口，经过筛选与整理后展示，本软件不对第三方数据的准确性作担保。{'\n'}</Text>
-        <Text selectable style={styles.text} >1.2 本软件本身不存储或提供版权音频资源，在线音频播放地址来自使用者在“自定义源”中自行配置与选择的音源脚本，本软件无法校验返回音频的准确性。{'\n'}</Text>
-        <Text selectable style={styles.text} >1.3 使用者的本地歌单与个人偏好数据保存在本地设备或使用者自行连接的同步服务中，由使用者自行管理与负责。{'\n'}</Text>
+        <Text selectable style={styles.text} >1.2 在线播放地址由登录时加载的账号音源或自行导入的音源脚本返回。退出登录会清除账号音源。本软件无法校验返回音频的准确性。{'\n'}</Text>
+        <Text selectable style={styles.text} >1.3 首次登录会将本机已有资料归入该账号。开启同步后，设置、歌单、音乐偏好及听歌记录会同步到东京服务器。关闭同步会停止传输，云端已同步的数据仍会保留。{'\n'}</Text>
         <Text selectable style={styles.bold} >二、版权数据{'\n'}</Text>
         <Text selectable style={styles.text} >2.1 使用本软件过程中产生的缓存或版权数据，本软件不享有其所有权。为了避免侵权，请使用者在 <Text style={styles.bold}>24 小时内</Text> 自行清理相关版权缓存数据。{'\n'}</Text>
         <Text selectable style={styles.bold} >三、资源与免责声明{'\n'}</Text>

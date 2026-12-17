@@ -69,6 +69,7 @@ export const performHaptic = (type: 'tick' | 'impact' | 'confirm' | 'longPress' 
 }
 
 export const exitApp = () => { UtilsModule?.exitApp?.() }
+export const reloadAccount = () => { UtilsModule.reloadAccount() }
 
 export const getSupportedAbis = async(): Promise<string[]> => UtilsModule?.getSupportedAbis?.() ?? []
 

@@ -33,7 +33,8 @@ export default () => {
   const { hairline } = useGlassColors()
   const reduced = useReducedMotion()
   const motion = useRef(new Animated.Value(1)).current
-  const [selected, setSelected] = useState<SettingTarget>()
+  const [selected, setSelected] = useState<SettingTarget | undefined>(() =>
+    global.lx.settingActiveId == 'sync' ? { id: 'sync' } : undefined)
   const target = isTablet ? selected ?? firstTarget : selected
 
   useLayoutEffect(() => {
@@ -48,6 +49,7 @@ export default () => {
   }, [motion, reduced])
   const back = useCallback(() => {
     Keyboard.dismiss()
+    global.lx.settingActiveId = 'basic'
     navigate()
   }, [navigate])
 

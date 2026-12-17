@@ -8,25 +8,31 @@ import { playList, togglePlay } from './player'
 import { scheduleAutoLibrarySnapshot } from './systemSync'
 
 const key = 'home.recent.tracks'
-const limit = 50
+export const recentLimit = 50
 let tracks: LX.Music.MusicInfo[] = []
 const listeners = new Set<() => void>()
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => { listeners.delete(listener) }
 }
-export const useRecentTracks = () => useSyncExternalStore(subscribe, () => tracks)
+export const getRecentTracks = () => tracks
+export const useRecentTracks = () => useSyncExternalStore(subscribe, getRecentTracks)
 
 let write = Promise.resolve()
-const updateTracks = async(next: LX.Music.MusicInfo[]) => {
-  tracks = next
+export const replaceRecentTracks = async(next: LX.Music.MusicInfo[]) => {
+  const current = next.slice(0, recentLimit)
+  tracks = current
   listeners.forEach(notify => { notify() })
-  write = write.then(async() => {
-    await saveData(key, next)
+  const save = async() => {
+    await saveData(key, current)
     scheduleAutoLibrarySnapshot()
-  }).catch(() => { toast(global.i18n.t('home_history_error')) })
+  }
+  write = write.then(save, save)
   return write
 }
+
+const updateTracks = async(next: LX.Music.MusicInfo[]) =>
+  replaceRecentTracks(next).catch(() => { toast(global.i18n.t('home_history_error')) })
 
 export const clearRecentTracks = async() => updateTracks([])
 
@@ -35,7 +41,7 @@ export const initRecentTracks = async() => {
     toast(global.i18n.t('home_history_error'))
     return null
   })
-  if (Array.isArray(saved)) tracks = saved.filter(track => track?.id && track.name && track.meta?.songId != null).slice(0, limit)
+  if (Array.isArray(saved)) tracks = saved.filter(track => track?.id && track.name && track.meta?.songId != null).slice(0, recentLimit)
   const restored = state.playMusicInfo.musicInfo
   if (saved == null && restored) tracks = ['progress' in restored ? restored.metadata.musicInfo : restored]
   listeners.forEach(notify => { notify() })
@@ -47,7 +53,7 @@ export const initRecentTracks = async() => {
     if (!current) return
     const song = 'progress' in current ? current.metadata.musicInfo : current
     if (tracks[0]?.id == song.id) return
-    void updateTracks([song, ...tracks.filter(track => track.id != song.id)].slice(0, limit))
+    void updateTracks([song, ...tracks.filter(track => track.id != song.id)])
   })
 }
 

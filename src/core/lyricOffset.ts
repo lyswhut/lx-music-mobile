@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@/plugins/accountStorage'
 import { useEffect, useState } from 'react'
 
 const key = (id: string) => `lyric.offset.${id}`

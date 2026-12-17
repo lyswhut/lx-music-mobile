@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@/plugins/accountStorage'
 
 export interface TasteSeed {
   artists: string[]

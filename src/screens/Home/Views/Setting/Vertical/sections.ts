@@ -143,9 +143,9 @@ export const buildDirectory = (t: I18n['t'], sourceNames: string[] = []): Direct
     sync: {
       icon: 'sync',
       tint: '#21885F',
-      hint: hint('setting_sync_host_label', 'setting_backup_part_import_list', 'setting_backup_part_export_list'),
+      hint: hint('setting_sync_login', 'setting_sync_enable', 'setting_backup_part_import_list', 'setting_backup_part_export_list'),
       keywords: [
-        ...labels('setting_sync_enable', 'setting_sync_history', 'setting_sync_history_title', 'setting_sync_code_label', 'setting_backup_part'),
+        ...labels('setting_sync_username', 'setting_sync_password', 'setting_sync_logout', 'setting_backup_part'),
         'backup', '导入导出',
       ],
     },

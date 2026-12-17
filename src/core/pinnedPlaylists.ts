@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@/plugins/accountStorage'
 import { toast } from '@/utils/tools'
 
 const key = 'library.pinned.playlists'
@@ -34,13 +34,29 @@ const subscribe = (listener: () => void) => {
 export const usePinnedPlaylists = (): string[] => useSyncExternalStore(subscribe, () => pinned)
 export const isPinnedPlaylist = (id: string) => pinned.includes(id)
 
+export const readPinnedPlaylists = async() => {
+  await pending
+  await load()
+  return pinned
+}
+
+const savePins = async(ids: string[]) => {
+  await AsyncStorage.setItem(key, JSON.stringify(ids))
+  publish(ids)
+}
+
+export const replacePinnedPlaylists = async(ids: string[]) => {
+  const write = pending.then(async() => savePins(ids))
+  pending = write.catch(() => { toast(global.i18n.t('library_save_error')) })
+  return write
+}
+
 export const togglePinPlaylist = async(id: string) => {
   // Serialize the initial read and each read-modify-write, even on rapid taps.
   pending = pending.then(async() => {
     await load()
     const next = isPinnedPlaylist(id) ? pinned.filter(item => item != id) : [...pinned, id]
-    await AsyncStorage.setItem(key, JSON.stringify(next))
-    publish(next)
+    await savePins(next)
   }).catch(() => { toast(global.i18n.t('library_save_error')) })
   return pending
 }

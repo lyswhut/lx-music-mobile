@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@/plugins/accountStorage'
 import { coverUrl } from '@/utils/cover'
 import { readPic } from '@/utils/localMediaMetadata'
 import { toast } from '@/utils/tools'

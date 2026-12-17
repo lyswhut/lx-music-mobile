@@ -1,5 +1,6 @@
 import { storageDataPrefix, storageDataPrefixOld } from '@/config/constant'
 import defaultSetting from '@/config/defaultSetting'
+import { hasAgreedOnDevice } from '@/plugins/accountStorage'
 import { getData, removeData, saveData } from '@/plugins/storage'
 import { migrateOldSetting, migrateSetting } from './migrateSetting'
 import settingState from '@/store/setting/state'
@@ -106,7 +107,7 @@ export const initSetting = async() => {
     }
   }
 
-  // console.log(setting)
+  if (!setting && hasAgreedOnDevice()) setting = { 'common.isAgreePact': true }
   const updatedSetting = updateSetting(setting, true)
   void saveData(storageDataPrefix.setting, updatedSetting.setting)
 

@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@/plugins/accountStorage'
 import { NativeModules } from 'react-native'
 import settingState from '@/store/setting/state'
 

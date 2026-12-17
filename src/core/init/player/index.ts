@@ -38,7 +38,7 @@ export default async(setting: LX.AppSetting) => {
   await initDownloads().catch(() => { toast(global.i18n.t('music_index_error')) })
   await initListening().catch(() => { toast(global.i18n.t('stats_error')) })
   await initPlayInfo(setting)
-  void initRecentTracks()
+  await initRecentTracks()
   initPlayStatus()
   initPlayerEvent()
   initWatchList()

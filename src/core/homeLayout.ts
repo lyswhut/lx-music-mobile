@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@/plugins/accountStorage'
 import { updateSetting } from '@/core/common'
 import { useSettingValue } from '@/store/setting/hook'
 import settingState from '@/store/setting/state'
@@ -89,7 +89,7 @@ const homeStyles = ['seasonal', 'atmosphere', 'classic'] as const
 const isHomeStyle = (value: unknown): value is HomeStyle => homeStyles.some(item => item == value)
 
 const atmosphereKey = 'home.atmosphere.pref'
-interface Atmosphere {
+export interface Atmosphere {
   homeStyle: HomeStyle
   showSeasonal: boolean
   weatherEffects: boolean
@@ -141,13 +141,10 @@ const setHomeStyle = (value: HomeStyle) => { saveAtmosphere({ homeStyle: value }
 const setShowSeasonal = (value: boolean) => { saveAtmosphere({ showSeasonal: value }) }
 const setWeatherEffects = (value: boolean) => { saveAtmosphere({ weatherEffects: value }) }
 
-let restored = false
-const restoreLayout = () => {
-  if (restored) return
-  restored = true
-  void restoreAtmosphere()
+let restored: Promise<void> | undefined
+const restoreLayout = async() => {
   const initial = settingState.setting
-  void AsyncStorage.getItem(layoutKey).then(value => {
+  await AsyncStorage.getItem(layoutKey).then(value => {
     const current = settingState.setting
     if (value == null || current['home.sectionOrder'] !== initial['home.sectionOrder'] ||
         current['home.hiddenSections'] !== initial['home.hiddenSections']) return
@@ -159,10 +156,27 @@ const restoreLayout = () => {
   }).catch(() => { toast(global.i18n.t('today_pref_error')) })
 }
 
+const restoreHome = async() => {
+  await Promise.all([restoreAtmosphere(), restoreLayout()])
+}
+
+export const readAtmosphere = async() => {
+  restored ??= restoreHome()
+  await restored
+  return atmosphere
+}
+
+export const replaceAtmosphere = async(next: Atmosphere) => {
+  await AsyncStorage.setItem(atmosphereKey, JSON.stringify(next))
+  publishAtmosphere(next)
+}
+
+export const persistLayout = async(layout: Layout) => AsyncStorage.setItem(layoutKey, JSON.stringify(layout))
+
 const saveLayout = (order: string[], hidden: string[]) => {
   const layout = { 'home.sectionOrder': order, 'home.hiddenSections': hidden }
   publish(layout)
-  void AsyncStorage.setItem(layoutKey, JSON.stringify(layout)).catch(() => { toast(global.i18n.t('today_save_error')) })
+  void persistLayout(layout).catch(() => { toast(global.i18n.t('today_save_error')) })
 }
 
 const moveSection = (id: HomeSectionId, delta: -1 | 1) => {
@@ -193,7 +207,7 @@ export const useHomeLayout = () => {
   const hidden = useSettingValue('home.hiddenSections')
   const autoTimeOrder = useSettingValue('home.autoTimeOrder')
   const { homeStyle, showSeasonal, weatherEffects } = useSyncExternalStore(subscribeAtmosphere, () => atmosphere)
-  useEffect(restoreLayout, [])
+  useEffect(() => { void readAtmosphere() }, [])
 
   // Refresh at the next period boundary or midnight, even if the home screen stays open.
   const [now, setNow] = useState(() => new Date())

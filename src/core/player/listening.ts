@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@/plugins/accountStorage'
 import BackgroundTimer from 'react-native-background-timer'
 import { LIST_IDS } from '@/config/constant'
 import lists from '@/store/list/state'
@@ -38,7 +38,8 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => { listeners.delete(listener) }
 }
-export const useListening = () => useSyncExternalStore(subscribe, () => snapshot)
+export const getListening = () => snapshot
+export const useListening = () => useSyncExternalStore(subscribe, getListening)
 export const getListeningRecord = (songId: string) => records.get(songId)
 
 const getOrigin = () => {
@@ -221,7 +222,7 @@ const sanitizeDaily = (record: ListeningRecord) => {
   if (!Object.keys(daily).length) delete record.daily
 }
 
-const validRecord = (record: ListeningRecord, key?: string): record is DatedRecord => {
+export const validRecord = (record: ListeningRecord, key?: string): record is DatedRecord => {
   const song = record?.song
   if (typeof song?.id != 'string' || !song.id || (key !== undefined && key != prefix + song.id) ||
     typeof song.name != 'string' || typeof song.singer != 'string' || typeof song.source != 'string' ||
@@ -279,6 +280,16 @@ export const importListening = async(history: ListeningRecord[]) => {
   if (!updates.size) return
   await AsyncStorage.multiSet(Array.from(updates, ([id, record]) => [prefix + id, JSON.stringify(record)]))
   for (const [id, record] of updates) records.set(id, record)
+  publish()
+}
+
+export const replaceOnlineListening = async(history: ListeningRecord[]) => {
+  const ids = new Set(history.map(record => record.song.id))
+  const removed = snapshot.filter(record => record.song.source != 'local' && record != session?.record && !ids.has(record.song.id))
+  await importListening(history)
+  if (!removed.length) return
+  await AsyncStorage.multiRemove(removed.map(record => prefix + record.song.id))
+  for (const record of removed) records.delete(record.song.id)
   publish()
 }
 

@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@/plugins/accountStorage'
 import { useSyncExternalStore } from 'react'
 import { State } from 'react-native-track-player'
 import { updateSetting } from '@/core/common'

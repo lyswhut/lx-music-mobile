@@ -99,5 +99,6 @@ export const onScriptAction = (handler: (event: ActionsEvent) => void): () => vo
 }
 
 export const destroy = () => {
+  loadScriptInfo = null
   UserApiModule?.destroy()
 }

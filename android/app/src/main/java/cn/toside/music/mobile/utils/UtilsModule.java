@@ -35,6 +35,7 @@ import androidx.core.content.FileProvider;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.os.LocaleListCompat;
 
+import com.facebook.react.ReactApplication;
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
@@ -68,6 +69,7 @@ public class UtilsModule extends ReactContextBaseJavaModule {
   private final Map<String, List<Promise>> pendingAccents = new HashMap<>();
   private final ReactApplicationContext reactContext;
   private final PlaylistCoverPicker coverPicker;
+  private BroadcastReceiver screenOnOffReceiver;
 
   private int listenerCount = 0;
 
@@ -223,7 +225,7 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     theFilter.addAction(Intent.ACTION_SCREEN_ON);
     theFilter.addAction(Intent.ACTION_SCREEN_OFF);
 
-    BroadcastReceiver screenOnOffReceiver = new BroadcastReceiver() {
+    screenOnOffReceiver = new BroadcastReceiver() {
       @Override
       public void onReceive(Context context, Intent intent) {
         String strAction = intent.getAction();
@@ -245,6 +247,19 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     };
 
     reactContext.registerReceiver(screenOnOffReceiver, theFilter);
+  }
+
+  @ReactMethod
+  public void reloadAccount() {
+    ReactApplication app = (ReactApplication) reactContext.getApplicationContext();
+    reactContext.runOnUiQueueThread(() ->
+        app.getReactNativeHost().getReactInstanceManager().recreateReactContextInBackground());
+  }
+
+  @Override
+  public void invalidate() {
+    reactContext.unregisterReceiver(screenOnOffReceiver);
+    super.invalidate();
   }
 
   @ReactMethod

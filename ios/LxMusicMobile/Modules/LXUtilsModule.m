@@ -1,4 +1,5 @@
 #import "LXUtilsModule.h"
+#import <React/RCTReloadCommand.h>
 #import <React/RCTUIManager.h>
 #import <React/RCTUtils.h>
 #import <arpa/inet.h>
@@ -587,6 +588,13 @@ RCT_EXPORT_METHOD(performHaptic:(NSString *)type)
     UIImpactFeedbackStyle style = [type isEqualToString:@"longPress"] ? UIImpactFeedbackStyleMedium : UIImpactFeedbackStyleLight;
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:style] impactOccurred];
   }
+}
+
+RCT_EXPORT_METHOD(reloadAccount)
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    RCTTriggerReloadCommandListeners(@"YunTone account changed");
+  });
 }
 
 RCT_EXPORT_METHOD(exitApp)

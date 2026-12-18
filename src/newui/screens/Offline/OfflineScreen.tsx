@@ -151,7 +151,7 @@ export const OfflineScreen = ({ componentId }: OfflineScreenProps) => {
             <GhostButton
               solid
               icon="play"
-              label={NEW_UI_OFFLINE.playAll(rows.length)}
+              label={NEW_UI_OFFLINE.playAll}
               onPress={handlePlayAll}
             />
           </View>

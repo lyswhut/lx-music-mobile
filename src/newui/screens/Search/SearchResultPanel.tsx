@@ -207,7 +207,7 @@ export const SearchResultPanel = memo(({
             {playableCount > 0 && (
               <GhostButton
                 icon="play"
-                label={`播放全部 ${playableCount} 首`}
+                label="播放全部"
                 onPress={onPlayAll}
                 style={styles.playAll}
               />

@@ -637,8 +637,7 @@ export const SonglistDetailScreen = ({
 
       {/* 操作排：播放全部 + 随机 */}
       <PlActions
-        // 首批未在手时不跟虚报的「0 首」；取回后如实标可播数
-        playAllLabel={`${NEW_UI_PLD_LABELS.playAll}${tracksPending ? '' : ` ${playable.length} 首`}`}
+        playAllLabel={NEW_UI_PLD_LABELS.playAll}
         onPlayAll={handlePlayAll}
         shuffleLabel={NEW_UI_PLD_LABELS.shuffle}
         onShuffle={handleShuffle}

@@ -13,7 +13,7 @@ export const NEW_UI_OFFLINE = {
   /** 屏上计数（本机缓存总量） */
   count: (n: number, mb: number): string => `共 ${n} 首 · 占用 ${formatCacheSize(mb)}`,
   cardCount: (n: number, mb: number): string => `${n} 首 · ${formatCacheSize(mb)}`,
-  playAll: (n: number): string => `播放全部 ${n} 首`,
+  playAll: '播放全部',
 } as const
 
 /** 本机缓存扫描的调度参数 */

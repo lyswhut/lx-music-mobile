@@ -7,6 +7,7 @@ import mg from './mg'
 import xm from './xm'
 import { supportQuality } from './api-source'
 import { versionChars } from './versionChars'
+import BackgroundTimer from 'react-native-background-timer'
 
 
 const sources = {
@@ -59,6 +60,17 @@ export const init = () => {
 }
 
 
+// 单个源长时间无响应会拖慢其它源的搜索，超时直接按无结果处理
+const SEARCH_SOURCE_TIMEOUT = 6000
+const searchSourceWithTimeout = (search) => new Promise(resolve => {
+  const timer = BackgroundTimer.setTimeout(() => { resolve(null) }, SEARCH_SOURCE_TIMEOUT)
+  const done = (result) => {
+    BackgroundTimer.clearTimeout(timer)
+    resolve(result)
+  }
+  search.then(done, () => { done(null) })
+})
+
 export const searchMusic = async({ name, singer, source: s, limit = 25 }) => {
   const trimStr = str => typeof str == 'string' ? str.trim() : str
   const musicName = trimStr(name)
@@ -66,7 +78,7 @@ export const searchMusic = async({ name, singer, source: s, limit = 25 }) => {
   const excludeSource = ['xm']
   for (const source of sources.sources) {
     if (!sources[source.id].musicSearch || source.id == s || excludeSource.includes(source.id)) continue
-    tasks.push(sources[source.id].musicSearch.search(`${musicName} ${singer || ''}`.trim(), 1, limit).catch(_ => null))
+    tasks.push(searchSourceWithTimeout(sources[source.id].musicSearch.search(`${musicName} ${singer || ''}`.trim(), 1, limit)))
   }
   return (await Promise.all(tasks)).filter(s => s)
 }

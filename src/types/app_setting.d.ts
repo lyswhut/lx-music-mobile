@@ -127,6 +127,11 @@ declare global {
       'player.playQuality': LX.Quality
 
       /**
+       * 换源时是否并发尝试多个替代源
+       */
+      'player.fastToggleSource': boolean
+
+      /**
        * 启动软件时是否恢复上次播放进度
        */
       'player.isSavePlayTime': boolean

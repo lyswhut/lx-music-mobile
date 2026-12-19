@@ -364,6 +364,7 @@
   "setting_play_show_roma": "Show romanized lyrics if available",
   "setting_play_show_translation": "Show translated lyrics if available",
   "setting_player": "Playback",
+  "setting_player_fast_toggle_source": "Fast source switching (fetch from multiple sources concurrently)",
   "setting_player_save_play_time": "Remember playback progress",
   "setting_search": "Search",
   "setting_search_show_history_search": "Enable Search History",

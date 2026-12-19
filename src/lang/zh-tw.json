@@ -364,6 +364,7 @@
   "setting_play_show_roma": "顯示歌詞羅馬音（如果可用）",
   "setting_play_show_translation": "顯示歌詞翻譯（如果可用）",
   "setting_player": "播放設定",
+  "setting_player_fast_toggle_source": "快速換源（多源並發取鏈）",
   "setting_player_save_play_time": "記住播放進度",
   "setting_search": "搜尋設定",
   "setting_search_show_history_search": "顯示歷史搜尋記錄",

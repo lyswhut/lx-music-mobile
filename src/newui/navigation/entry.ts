@@ -16,6 +16,7 @@ import {
 
 import {
   NEW_UI_MAIN_SCREEN,
+  NEW_UI_AUDIOBOOK_DETAIL_SCREEN,
   NEW_UI_OFFLINE_SCREEN,
   NEW_UI_PLAYER_SCREEN,
   NEW_UI_SEARCH_SCREEN,
@@ -369,4 +370,19 @@ export const pushNewUiLocalListDetail = (
 /** 打开「已缓存」层；不带 passProps，候选池与扫描结果由屏内经 useOfflineCache 自取。 */
 export const pushNewUiOffline = (componentId: string) => {
   return pushPlLayer(componentId, NEW_UI_OFFLINE_SCREEN, 'newui.offline.content')
+}
+
+/**
+ * 打开听书专辑详情层：与歌单详情同一套右推转场。
+ * passProps 只带 hero 先行展示所需的可序列化字段（id / title / cover_url），
+ * 专辑详情与章节列表由屏内入场后自取。
+ */
+export const pushNewUiAudiobookDetail = (
+  componentId: string,
+  album: { id: number | string; title: string; cover_url?: string },
+) => {
+  return pushPlLayer(componentId, NEW_UI_AUDIOBOOK_DETAIL_SCREEN, 'newui.audiobookDetail.content',
+    { album },
+    // 同一张专辑连点才吞，不同专辑各自放行
+    `tingyou:${album.id}`)
 }

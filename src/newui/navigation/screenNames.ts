@@ -4,6 +4,9 @@ export const NEW_UI_PLAYER_SCREEN = 'lxm.NewUiPlayerScreen'
 export const NEW_UI_SEARCH_SCREEN = 'lxm.NewUiSearchScreen'
 export const NEW_UI_SONGLIST_DETAIL_SCREEN = 'lxm.NewUiSonglistDetailScreen'
 
+// 听书专辑详情层：右推层，与歌单详情同一套转场
+export const NEW_UI_AUDIOBOOK_DETAIL_SCREEN = 'lxm.NewUiAudiobookDetailScreen'
+
 // 「已缓存」（离线收听）屏：右推层，与歌单详情同一套转场
 export const NEW_UI_OFFLINE_SCREEN = 'lxm.NewUiOfflineScreen'
 

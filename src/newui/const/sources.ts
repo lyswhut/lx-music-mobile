@@ -21,11 +21,16 @@ export const PLATFORM_META: Readonly<Record<PlatformTintKey, PlatformMeta>> = {
 /** 本地曲目（source='local'） */
 export const LOCAL_PLATFORM_META: PlatformMeta = { label: '本地音乐', short: '本地' }
 
+/** 听书伪音源（source='tingyou'）：不在 LX.OnlineSource 联合里，展示文案单独挂 */
+export const AUDIOBOOK_PLATFORM_META: PlatformMeta = { label: '听书', short: '听书' }
+
 /** 五个在线平台的键序，用于状态点与音源浮层平台组遍历 */
 export const PLATFORM_SOURCE_KEYS = Object.keys(PLATFORM_META) as LX.OnlineSource[]
 
 /** 取平台文案；未知来源原样显示，不崩 */
 export const getPlatformMeta = (source: LX.Source): PlatformMeta => {
   if (source === 'local') return LOCAL_PLATFORM_META
+  // 听书：联合类型未收录该来源，按字符串比较收口
+  if ((source as string) === 'tingyou') return AUDIOBOOK_PLATFORM_META
   return PLATFORM_META[source as PlatformTintKey] ?? { label: source, short: source }
 }

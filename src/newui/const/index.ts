@@ -106,6 +106,16 @@ export {
   type NewUiSonglistDetailKind,
 } from './songlistDetail'
 export {
+  NEW_UI_ABK_LABELS,
+  NEW_UI_ABK_LOAD_TIMEOUT_MS,
+  NEW_UI_AUDIOBOOK_EMPTY,
+  NEW_UI_AUDIOBOOK_SECTIONS,
+  NEW_UI_AUDIOBOOK_STATUS,
+  audiobookCardMeta,
+  audiobookStatusLabel,
+  type AudiobookSectionItem,
+} from './audiobook'
+export {
   NEW_UI_SEARCH_CANCEL,
   NEW_UI_SEARCH_CLEAR_HISTORY_LABEL,
   NEW_UI_SEARCH_EMPTY_SUB,

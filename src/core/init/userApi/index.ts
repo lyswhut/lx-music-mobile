@@ -260,6 +260,9 @@ export default async(setting: LX.AppSetting) => {
    * 非阻塞执行，网络失败只记日志，不影响既有启动链路。
    */
   const ensureDefaultUserApi = async() => {
+    // 默认音源地址未配置（config/remoteUrls 由构建脚本注入，仓库版恒空串）：
+    // 静默跳过自动安装，既有音源不受影响
+    if (!DEFAULT_USER_API_URL) return
     try {
       let list = await getUserApiList()
       let target = list.find(api => api.name === DEFAULT_USER_API_NAME)

@@ -9,6 +9,7 @@ export const NEW_UI_MINE_TITLES = {
   offline: '已缓存',
   recent: '最近播放',
   lists: '我的歌单',
+  audiobooks: '我的听书',
 } as const
 
 /** 区块右侧动作 */
@@ -53,6 +54,7 @@ export const NEW_UI_MINE_EMPTY = {
   recent: '暂无播放记录',
   /** 合一卡左半的空态：副行只留名词与数字，长句留在详情层 */
   love: '还没有收藏',
+  audiobooks: '还没有收藏的听书 · 去听书页点心形收藏',
 } as const
 
 /** 头像副行：本项目没有账号概念，数据全在本机 */

@@ -24,6 +24,7 @@ import {
 import {
   emitPageEndReached,
   useApiSupport,
+  useAudiobookProgressRecorder,
   useNickName,
   useRecentPlayRecorder,
   useSafeArea,
@@ -35,7 +36,7 @@ import { pushNewUiPlayer, pushNewUiSearch } from '@/newui/navigation/entry'
 import { fuseGestureBar, subscribeNewUiTab } from '@/newui/utils'
 import { RANK_PAGING, carDrawerWidthOf, newUiStatusBarStyle, useTheme, useThemeMode } from '@/newui/theme'
 
-import { MinePage, PlaylistPage, RankPage, SettingPage } from './pages'
+import { AudiobookPage, MinePage, PlaylistPage, RankPage, SettingPage } from './pages'
 import { CreateListSheet, MoreSheet, NameSheet, PlTagsSheet, SourceSheet } from './sheets'
 import type { NewUiPageProps } from '../types'
 
@@ -49,6 +50,7 @@ const PAGES: Record<NewUiTabKey, ComponentType<NewUiPageProps>> = {
   // 原「歌单」页即现在的「首页」（工具栏文案由 const/tabs 决定）
   playlist: PlaylistPage,
   rank: RankPage,
+  book: AudiobookPage,
   mine: MinePage,
   setting: SettingPage,
 }
@@ -78,6 +80,8 @@ export const MainScreen = ({ componentId }: MainScreenProps) => {
   const [pinned, setPinned] = useState(false)
   // 「最近播放」记录仪：主屏存活期间订阅切歌事件（任何入口播过的歌都记），「我的」页读取展示
   useRecentPlayRecorder()
+  // 听书进度跟随：主播放器自动连播切到听书章节也落记录，详情页「继续收听」靠它
+  useAudiobookProgressRecorder()
   // 音源浮层挂在主屏根层，顶栏音源钮独占这一个实例
   const [sourceSheetVisible, setSourceSheetVisible] = useState(false)
   // 「修改」浮层：同层挂载，盖过 Tab 栏

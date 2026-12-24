@@ -2,9 +2,10 @@ import { useCallback, useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { LIST_IDS } from '@/config/constant'
+import type { TyShelfAlbum } from '@/core/audiobook'
 
 // 直连 entry 而非 '@/newui/navigation' 桶口：避免 navigation/index → register → screens → 本文件的循环引用
-import { pushNewUiLocalListDetail, pushNewUiOffline, pushNewUiSonglistDetail } from '@/newui/navigation/entry'
+import { pushNewUiAudiobookDetail, pushNewUiLocalListDetail, pushNewUiOffline, pushNewUiSonglistDetail } from '@/newui/navigation/entry'
 
 import {
   CardGrid,
@@ -31,9 +32,11 @@ import {
   NEW_UI_OFFLINE,
   NEW_UI_PLAYLIST_ART_SEED,
   NEW_UI_PLAYLIST_EMPTY,
+  audiobookCardMeta,
 } from '@/newui/const'
 import {
   useApiSupport,
+  useAudiobookShelf,
   useGridItemWidth,
   hasPlatformHome,
   useLoveSongs,
@@ -74,6 +77,8 @@ export const MinePage = ({ componentId, onOpenNameSheet, onOpenMore, onOpenCreat
   const loveSongs = useLoveSongs()
   const recentPlays = useRecentPlays()
   const myLists = useMyPlaylists()
+  // 听书收藏（core/audiobook/shelf）：详情页点心形入架，这里读架出卡
+  const shelfAlbums = useAudiobookShelf()
   // 收藏来的歌单按平台坐标现查真封面（本地库不存封面图），走 hooks/useMyPlaylistCovers；
   // 自建 / 存整榜无图可取，退回内置版式
   const listCovers = useMyPlaylistCovers(myLists)
@@ -147,6 +152,15 @@ export const MinePage = ({ componentId, onOpenNameSheet, onOpenMore, onOpenCreat
     pushNewUiLocalListDetail(componentId, { id: list.id, name: list.name }, 'mine')
   }, [componentId])
 
+  // 听书收藏卡进专辑详情层：passProps 只带 hero 先行字段，与听书页点卡同路
+  const handleAudiobookPress = useCallback((album: TyShelfAlbum) => {
+    pushNewUiAudiobookDetail(componentId, {
+      id: album.id,
+      title: album.title,
+      cover_url: album.cover_url,
+    })
+  }, [componentId])
+
   return (
     <>
       <MineHeader
@@ -215,6 +229,27 @@ export const MinePage = ({ componentId, onOpenNameSheet, onOpenMore, onOpenCreat
             </CardGrid>
           )
           : <EmptyTip text={NEW_UI_PLAYLIST_EMPTY.mine} />}
+      </Section>
+
+      {/* 我的听书：卡面与听书页同款 PlCard（种子同用 tingyou: 坐标），空架跟随页面惯例给一句空态 */}
+      <Section sub title={NEW_UI_MINE_TITLES.audiobooks}>
+        {shelfAlbums.length
+          ? (
+            <CardGrid>
+              {shelfAlbums.map(album => (
+                <PlCard
+                  key={String(album.id)}
+                  width={cardWidth}
+                  title={album.title}
+                  artSeed={`tingyou:${album.id}`}
+                  artUri={album.cover_url || undefined}
+                  meta={audiobookCardMeta(album)}
+                  onPress={() => handleAudiobookPress(album)}
+                />
+              ))}
+            </CardGrid>
+          )
+          : <EmptyTip text={NEW_UI_MINE_EMPTY.audiobooks} />}
       </Section>
 
       <Section

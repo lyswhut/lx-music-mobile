@@ -3,6 +3,7 @@ import { Navigation } from 'react-native-navigation'
 
 import { Provider } from '@/store/Provider'
 import {
+  AudiobookDetailScreen,
   MainScreen,
   OfflineScreen,
   PlayerScreen,
@@ -17,6 +18,7 @@ import { installWySonglistDetailWeapi } from '@/newui/utils/wySonglistDetail'
 
 import {
   NEW_UI_MAIN_SCREEN,
+  NEW_UI_AUDIOBOOK_DETAIL_SCREEN,
   NEW_UI_OFFLINE_SCREEN,
   NEW_UI_PLAYER_SCREEN,
   NEW_UI_SEARCH_SCREEN,
@@ -48,6 +50,8 @@ export const registerNewUiScreens = () => {
   Navigation.registerComponent(NEW_UI_SEARCH_SCREEN, () => withNewUiProviders(SearchScreen))
   Navigation.registerComponent(NEW_UI_SONGLIST_DETAIL_SCREEN, () =>
     withNewUiProviders(SonglistDetailScreen))
+  Navigation.registerComponent(NEW_UI_AUDIOBOOK_DETAIL_SCREEN, () =>
+    withNewUiProviders(AudiobookDetailScreen))
   Navigation.registerComponent(NEW_UI_OFFLINE_SCREEN, () => withNewUiProviders(OfflineScreen))
   // 欢迎屏底色/文字跟随主题，需包 ThemeProvider（与其余屏同一套 wrapper）
   Navigation.registerComponent(NEW_UI_WELCOME_SCREEN, () => withNewUiProviders(WelcomeScreen))

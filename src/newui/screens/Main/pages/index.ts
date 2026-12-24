@@ -1,0 +1,5 @@
+export { MinePage } from './MinePage'
+export { PlaylistPage } from './PlaylistPage'
+export { RankPage } from './RankPage'
+export { AudiobookPage } from './AudiobookPage'
+export { SettingPage } from './SettingPage'

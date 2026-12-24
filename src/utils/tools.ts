@@ -138,6 +138,9 @@ export const toast = (message: string, duration: 'long' | 'short' = 'short', pos
 export const openUrl = async(url: string): Promise<void> => Linking.canOpenURL(url).then(async() => Linking.openURL(url))
 
 export const assertApiSupport = (source: LX.Source): boolean => {
+  // 听书伪音源不走音源 SDK（地址由 core/audiobook 自有接口现取），qualityList 里天然没有它；
+  // 在这里统一放行，播放队列 / 单曲面板等各处可播判定随之自洽
+  if ((source as string) === 'tingyou') return true
   return source == 'local' || global.lx.qualityList[source] != null
 }
 

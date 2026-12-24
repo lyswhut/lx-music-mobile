@@ -1,3 +1,5 @@
+import { DEFAULT_SOURCE_SCRIPT_URL } from './remoteUrls'
+
 export const HEADER_HEIGHT = 42
 export const LIST_ITEM_HEIGHT = 54
 export const LIST_SCROLL_POSITION_KEY = '__LIST_SCROLL_POSITION_KEY__'
@@ -41,6 +43,9 @@ export const storageDataPrefix = {
   setting: '@setting_v1',
   userList: '@user_list',
   viewPrevState: '@view_prev_state',
+
+  audiobookShelf: '@audiobook_shelf',
+  audiobookProgress: '@audiobook_progress',
 
   list: '@list__',
   listScrollPosition: '@list_scroll_position',
@@ -111,6 +116,8 @@ export type NAV_ID_Type = typeof NAV_MENUS[number]['id']
 
 export const LXM_FILE_EXT_RXP = ['json', 'lxmc', 'bin']
 export const USER_API_SOURCE_FILE_EXT_RXP = ['js']
+/** 音源脚本体积上限，导入与刷新共用 */
+export const USER_API_SCRIPT_MAX_SIZE = 9_000_000
 
 export const MUSIC_TOGGLE_MODE = {
   listLoop: 'listLoop', // 列表循环
@@ -128,15 +135,23 @@ export const MUSIC_TOGGLE_MODE_LIST = [
   MUSIC_TOGGLE_MODE.none,
 ] as const
 
+/**
+ * 默认集成音源脚本（启动时自动安装并激活，见 core/init/userApi）。
+ * 真实地址外化到 config/remoteUrls（构建脚本注入，仓库版恒空串即未配置，消费方跳过）。
+ */
+export const DEFAULT_USER_API_URL = DEFAULT_SOURCE_SCRIPT_URL
+/** 默认集成音源在脚本头里声明的名字，用于判断是否已安装 */
+export const DEFAULT_USER_API_NAME = '野花🌷'
+
 export const DEFAULT_SETTING = {
   leaderboard: {
-    source: 'kw' as LX.OnlineSource,
-    boardId: 'kw__16',
+    source: 'tx' as LX.OnlineSource,
+    boardId: 'tx__4',
   },
 
   songList: {
-    source: 'kw' as LX.OnlineSource,
-    sortId: 'new',
+    source: 'tx' as LX.OnlineSource,
+    sortId: '-1',
     tagName: '',
     tagId: '',
   },

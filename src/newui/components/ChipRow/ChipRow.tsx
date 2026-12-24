@@ -1,7 +1,7 @@
 import { memo } from 'react'
-import { ScrollView, StyleSheet } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 
-import { CHIP_ROW, LAYOUT } from '@/newui/theme'
+import { CHIP_ROW } from '@/newui/theme'
 
 import { Chip } from '../Chip'
 
@@ -22,8 +22,8 @@ export interface ChipRowProps {
   activeKey: string
   onSelect: (key: string) => void
   /**
-   * 形态：`tabs` = 首页榜单条（缺省）；`cat` = 歌单页分类条。
-   * 两者的间距节奏不同（cat 贴屏边横滑、上下留白更大），颜色与 Chip 本身共用。
+   * 形态：`tabs` = 横向可滑胶囊条（缺省）；`cat` = 分类条（首页 / 听书页，整行铺满容器）。
+   * 两者的间距节奏不同（cat 上下留白更大），颜色与 Chip 本身共用。
    */
   variant?: 'tabs' | 'cat'
   /** 行尾固定入口（可选）：渲染在全部选项之后，如歌单页「全部分类」 */
@@ -31,29 +31,39 @@ export interface ChipRowProps {
 }
 
 /**
- * 横向胶囊选择条：超出宽度可横滑，纯展示组件。
- * `cat` 分类条由页面放在列表外层作吸顶常驻（不再是随内容滚走的列表头）。
+ * 横向胶囊选择条，纯展示组件。
+ * `tabs` 超出宽度可横滑；`cat` 分类条由页面放在列表外层作吸顶常驻，
+ * 每个胶囊按文案自适应宽度，整行铺满容器 100%（不横滑）。
  */
 export const ChipRow = memo(({ items, activeKey, onSelect, variant = 'tabs', trailing }: ChipRowProps) => {
   const isCat = variant === 'cat'
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={[styles.root, isCat && styles.rootCat]}
-      contentContainerStyle={[styles.content, isCat && styles.contentCat]}
-    >
+  const renderChips = () => (
+    <>
       {items.map((item) => (
         <Chip
           key={item.key}
           label={item.label}
           active={item.key === activeKey}
-          onPress={() => onSelect(item.key)}
+          onPress={() => { onSelect(item.key) }}
+          style={isCat ? styles.chipFill : undefined}
         />
       ))}
       {trailing && (
-        <Chip label={trailing.label} onPress={trailing.onPress} />
+        <Chip label={trailing.label} onPress={trailing.onPress} style={isCat ? styles.chipFill : undefined} />
       )}
+    </>
+  )
+  if (isCat) {
+    return <View style={styles.rootCat}>{renderChips()}</View>
+  }
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.root}
+      contentContainerStyle={styles.content}
+    >
+      {renderChips()}
     </ScrollView>
   )
 })
@@ -66,24 +76,27 @@ const styles = StyleSheet.create({
     marginTop: CHIP_ROW.marginTop,
     marginBottom: CHIP_ROW.marginBottom,
   },
-  /** 分类条外边距（见 CHIP_ROW.catMarginBottom） */
+  /**
+   * 分类条：宽 100% 贴齐内容区（不做负 margin 贴屏边），上 2 / 下 4、交叉轴居中。
+   */
   rootCat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: CHIP_ROW.gap,
     marginTop: CHIP_ROW.catMarginTop,
     marginBottom: CHIP_ROW.catMarginBottom,
-    marginHorizontal: -LAYOUT.screenPaddingX,
+    paddingTop: CHIP_ROW.catPaddingTop,
+    paddingBottom: CHIP_ROW.catPaddingBottom,
+  },
+  /** 胶囊宽度按文案自适应，再按比例吃满剩余宽度，整行加起来 = 容器 100% */
+  chipFill: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
+    minWidth: 0,
   },
   /** 不写 alignItems：行内胶囊等高，拉伸与居中同解 */
   content: {
     gap: CHIP_ROW.gap,
-  },
-  /**
-   * 分类条内边距：上 2 / 下 4，2026-11-26 收紧留白，交叉轴居中。
-   */
-  contentCat: {
-    alignItems: 'center',
-    gap: CHIP_ROW.gap,
-    paddingTop: CHIP_ROW.catPaddingTop,
-    paddingBottom: CHIP_ROW.catPaddingBottom,
-    paddingHorizontal: LAYOUT.screenPaddingX,
   },
 })

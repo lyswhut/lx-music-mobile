@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  /** 吸顶分类条：横向内距与列表内容一致，chip 行仍靠负 margin 贴屏边横滑 */
+  /** 吸顶分类条：横向内距与列表内容一致，chip 行铺满内容区宽度 */
   catBar: {
     paddingHorizontal: LAYOUT.screenPaddingX,
   },

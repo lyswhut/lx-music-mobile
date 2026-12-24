@@ -62,7 +62,7 @@ export const AudiobookPage = ({ componentId }: NewUiPageProps) => {
 
   return (
     <>
-      {/* 分区条走歌单页同款 `cat` 形态：贴屏边横滑、上下留白更大，
+      {/* 分区条走首页同款 `cat` 形态：整行铺满容器、胶囊按文案自适应宽度，
           与顶部工具栏的间距节奏对齐首页（缺省 tabs 形态上边距为负，会贴到顶栏底下） */}
       <ChipRow
         variant="cat"

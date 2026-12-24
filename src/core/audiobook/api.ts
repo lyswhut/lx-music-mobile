@@ -61,6 +61,19 @@ export interface TyAlbumPage {
   page: number
 }
 
+/** 搜索结果项（search 接口比 rank 少 play_count / intro，多 description） */
+export type TySearchAlbum = Omit<TyAlbumListItem, 'play_count' | 'intro'> & {
+  description?: string
+}
+
+/** 搜索结果页（每页 10 条，has_more 判尾，total 报总数） */
+export interface TySearchPage {
+  items: TySearchAlbum[]
+  hasMore: boolean
+  total: number
+  page: number
+}
+
 /** 曲目 id / 临时队列 listId 前缀 */
 export const AUDIOBOOK_SOURCE = 'tingyou'
 export const AUDIOBOOK_ID_PREFIX = 'tingyou__'
@@ -85,7 +98,7 @@ const formatInterval = (seconds: number): string => {
 
 /**
  * 取 JSON。rank / album / chapters 以 data 字段包体（unwrap=true，缺 data 视为失败）；
- * play 直接返回顶层字段（unwrap=false，只校验 200 与非空体，并兼容偶发的 data 包裹形态）。
+ * play / search 直接返回顶层字段（unwrap=false，只校验 200 与非空体，并兼容偶发的 data 包裹形态）。
  * 非 200 / 缺预期包体一律按失败抛出，错误带上响应原文片段便于真机定位。
  */
 const bodyPreview = (body: unknown): string => {
@@ -113,6 +126,19 @@ export const fetchAlbumList = async(section: TySection, page: number): Promise<T
   const data = await fetchJson(`/rank?section=${section}&page=${page}&cache_meta=1`)
   const items: TyAlbumListItem[] = Array.isArray(data?.items) ? data.items : []
   return { items, hasMore: !!data?.has_more, page: data?.page ?? page }
+}
+
+/**
+ * 搜索专辑（POST /search，body { keyword, page }，每页 10 条，page 从 1 起）。
+ * 响应是顶层 { detail, has_more, results, total }，无 data 包裹，故 unwrap=false。
+ */
+export const fetchSearchAlbums = async(keyword: string, page: number): Promise<TySearchPage> => {
+  const data = await fetchJson('/search', {
+    method: 'post',
+    body: { keyword, page },
+  }, false)
+  const items: TySearchAlbum[] = Array.isArray(data?.results) ? data.results : []
+  return { items, hasMore: !!data?.has_more, total: Number(data?.total) || 0, page }
 }
 
 /** 专辑详情 */

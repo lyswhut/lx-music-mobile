@@ -11,12 +11,15 @@ export {
   fetchAlbumList,
   fetchChapters,
   fetchPlayUrl,
+  fetchSearchAlbums,
   songToChapterRef,
   type TyAlbum,
   type TyAlbumListItem,
   type TyAlbumPage,
   type TyChapter,
   type TyChapterRef,
+  type TySearchAlbum,
+  type TySearchPage,
   type TySection,
 } from './api'
 export {

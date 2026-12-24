@@ -5,21 +5,29 @@ import LinearGradient from 'react-native-linear-gradient'
 import { FixedWindowList } from '@/newui/components/FixedWindowList/FixedWindowList'
 
 import type { ListInfoItem } from '@/store/songlist/state'
+import type { TySearchAlbum } from '@/core/audiobook'
 import { LIST_LOAD_LIMIT } from '@/core/songlist'
 
 import {
   Chip,
   GhostButton,
+  PagingEnd,
+  PagingStatus,
   PlCard,
   SongRow,
 } from '@/newui/components'
 import {
+  NEW_UI_AUDIOBOOK_STATUS,
   NEW_UI_HOME_ART_SEED,
+  NEW_UI_PAGING_END_TEXT,
   NEW_UI_SEARCH_EMPTY_SUB,
   NEW_UI_SEARCH_GOTO_SETTING,
   NEW_UI_SEARCH_LOADING,
   NEW_UI_SEARCH_SOURCE_HINT_PATTERN,
   NEW_UI_SEARCH_TAB_LABELS,
+  NEW_UI_SEARCH_TAB_UNITS,
+  audiobookCardMeta,
+  newUiSearchAudiobookHint,
   newUiSearchEmptyTitle,
   newUiSearchJumpLabel,
   newUiSearchOneSideEmptyTitle,
@@ -40,7 +48,7 @@ import {
 } from '@/newui/theme'
 import type { SongDisplay } from '@/newui/utils'
 
-export type NewUiSearchTab = 'song' | 'pl'
+export type NewUiSearchTab = 'song' | 'pl' | 'audiobook'
 
 /** 容器算好的单曲视图模型（展示层不查数据，只看这份现成的字段） */
 export interface SearchResultSong {
@@ -66,11 +74,24 @@ export interface SearchResultPanelProps {
   /** 可播数（尾注「其中 N 首能播」与「播放全部」用） */
   playableCount: number
   pls: ListInfoItem[]
+  /** 听书专辑（分页累加） */
+  audiobooks: TySearchAlbum[]
+  /** 听书首屏失败文案；非空且当前在听书 tab 时如实显示错误态 */
+  audiobookError?: string | null
+  /** 站点报的听书结果总数（用于尾注「已列出 N / M」） */
+  audiobookTotal: number
+  audiobookHasMore: boolean
+  audiobookBatchLoading: boolean
+  audiobookBatchFailed: boolean
   onTabChange: (tab: NewUiSearchTab) => void
   onSongPress: (index: number) => void
   /** 歌曲行 ⋯；不传则不渲染按钮 */
   onSongMore?: (index: number) => void
   onPlPress: (item: ListInfoItem) => void
+  onAudiobookPress: (item: TySearchAlbum) => void
+  /** 听书网格触底续取 / 分页状态行点击重试 */
+  onAudiobookEndReached: () => void
+  onAudiobookLoadMore: () => void
   onPlayAll: () => void
   /** 空结果里「去设定里看音源」；容器决定怎么回退 */
   onGotoSetting: () => void
@@ -82,7 +103,8 @@ export interface SearchResultPanelProps {
 }
 
 /**
- * 搜索结果内容区：单曲行或歌单卡网格 + 尾注，含两类皆空、单类为空两种空态。
+ * 搜索结果内容区：单曲行 / 歌单卡网格 / 听书专辑卡网格 + 尾注，
+ * 含三类皆空、单类为空两种空态；听书分支带触底续取与分页状态行。
  * 纯展示：数据与判定全部由容器传入。
  */
 export const SearchResultPanel = memo(({
@@ -92,10 +114,19 @@ export const SearchResultPanel = memo(({
   songs,
   playableCount,
   pls,
+  audiobooks,
+  audiobookError,
+  audiobookTotal,
+  audiobookHasMore,
+  audiobookBatchLoading,
+  audiobookBatchFailed,
   onTabChange,
   onSongPress,
   onSongMore,
   onPlPress,
+  onAudiobookPress,
+  onAudiobookEndReached,
+  onAudiobookLoadMore,
   onPlayAll,
   onGotoSetting,
   contentPaddingBottom,
@@ -119,8 +150,27 @@ export const SearchResultPanel = memo(({
     )
   }
 
-  // —— 两类皆空：词里带「音源 / 平台」时补一枚「到设定页查看音源」胶囊 ——
-  if (!songs.length && !pls.length) {
+  // —— 听书接口失败：如实给错误态，不混进「没找到」的空态 ——
+  if (tab === 'audiobook' && audiobookError != null) {
+    return (
+      <View style={[styles.state, styles.empty]}>
+        <Text style={[styles.emptyTitle, { color: theme.colors.text2 }]}>{audiobookError}</Text>
+        <Text style={[styles.emptySub, { color: theme.colors.text3 }]}>
+          {NEW_UI_SEARCH_EMPTY_SUB}
+        </Text>
+      </View>
+    )
+  }
+
+  const counts: Record<NewUiSearchTab, number> = {
+    song: songs.length,
+    pl: pls.length,
+    audiobook: audiobooks.length,
+  }
+  const tabOrder: readonly NewUiSearchTab[] = ['song', 'pl', 'audiobook']
+
+  // —— 三类皆空：词里带「音源 / 平台」时补一枚「到设定页查看音源」胶囊 ——
+  if (!counts.song && !counts.pl && !counts.audiobook) {
     return (
       <View style={[styles.state, styles.empty]}>
         <Text style={[styles.emptyTitle, { color: theme.colors.text2 }]}>
@@ -140,23 +190,24 @@ export const SearchResultPanel = memo(({
     )
   }
 
-  const curEmpty = tab === 'song' ? !songs.length : !pls.length
-  const otherCount = tab === 'song' ? pls.length : songs.length
-  const toPl = tab === 'song'
+  const curEmpty = counts[tab] === 0
+  const targetTab = tabOrder.find(key => counts[key] > 0)!
+  const targetLabel = NEW_UI_SEARCH_TAB_LABELS[targetTab]
 
-  // —— 单类为空：另一类有结果的「跳过去」 ——
+  // —— 单类为空：跳到第一个有结果的一类 ——
   if (curEmpty) {
+    const otherCount = counts[targetTab]
     return (
       <View style={[styles.state, styles.empty]}>
         <Text style={[styles.emptyTitle, { color: theme.colors.text2 }]}>
           {newUiSearchOneSideEmptyTitle(query)}
         </Text>
         <Text style={[styles.emptySub, { color: theme.colors.text3 }]}>
-          {newUiSearchOneSideSub(otherCount, toPl)}
+          {newUiSearchOneSideSub(otherCount, targetLabel)}
         </Text>
         <Chip
-          label={newUiSearchJumpLabel(otherCount, toPl)}
-          onPress={() => onTabChange(toPl ? 'pl' : 'song')}
+          label={newUiSearchJumpLabel(otherCount, targetLabel, NEW_UI_SEARCH_TAB_UNITS[targetTab])}
+          onPress={() => { onTabChange(targetTab) }}
           style={styles.emptyChip}
         />
       </View>
@@ -221,6 +272,58 @@ export const SearchResultPanel = memo(({
     )
   }
 
+  if (tab === 'audiobook') {
+    return (
+      <FlatList<TySearchAlbum>
+        // 与歌单网格同档列数；key 带列数避免 RN 0.73 的 numColumns 原地变更 invariant
+        key={`newui.search.abkGrid-${gridColumns}`}
+        data={audiobooks}
+        keyExtractor={item => String(item.id)}
+        numColumns={gridColumns}
+        style={styles.scroll}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: contentPaddingBottom }, boxStyle]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        columnWrapperStyle={plColumnStyle}
+        initialNumToRender={Math.max(Math.ceil(LIST_LOAD_LIMIT / gridColumns), 12)}
+        maxToRenderPerBatch={4}
+        windowSize={8}
+        removeClippedSubviews={true}
+        // 触底续取：在途 / 取完 / 上批失败由 hook 内部闸门拦住
+        onEndReached={onAudiobookEndReached}
+        onEndReachedThreshold={0.4}
+        renderItem={({ item }) => (
+          <View style={plItemStyle}>
+            <PlCard
+              width={cardWidth}
+              title={item.title}
+              artSeed={`tingyou:${item.id}`}
+              artUri={item.cover_url || undefined}
+              meta={audiobookCardMeta(item)}
+              onPress={() => { onAudiobookPress(item) }}
+            />
+          </View>
+        )}
+        ListFooterComponent={
+          <View>
+            {audiobookBatchLoading && (
+              <PagingStatus disabled loading text={NEW_UI_AUDIOBOOK_STATUS.loading} />
+            )}
+            {audiobookBatchFailed && (
+              <PagingStatus text={NEW_UI_AUDIOBOOK_STATUS.retry} onPress={onAudiobookLoadMore} />
+            )}
+            {!audiobookHasMore && !audiobookBatchLoading && !audiobookBatchFailed && (
+              <PagingEnd inGrid text={NEW_UI_PAGING_END_TEXT} />
+            )}
+            <Text style={[styles.hint, { color: theme.colors.text3 }]}>
+              {newUiSearchAudiobookHint(audiobooks.length, audiobookTotal, audiobookHasMore)}
+            </Text>
+          </View>
+        }
+      />
+    )
+  }
+
   return (
     <FlatList<ListInfoItem>
       // key 带列数：宽屏档转屏 / 平板 resize 改 numColumns 时同样会触发 RN 0.73 的
@@ -275,17 +378,20 @@ export const SearchTabs = memo(({
   tab,
   songCount,
   plCount,
+  audiobookCount,
   onTabChange,
 }: {
   tab: NewUiSearchTab
   songCount: number
   plCount: number
+  audiobookCount: number
   onTabChange: (tab: NewUiSearchTab) => void
 }) => {
   const theme = useTheme()
   const entries: ReadonlyArray<readonly [NewUiSearchTab, string, number]> = [
     ['song', NEW_UI_SEARCH_TAB_LABELS.song, songCount],
     ['pl', NEW_UI_SEARCH_TAB_LABELS.pl, plCount],
+    ['audiobook', NEW_UI_SEARCH_TAB_LABELS.audiobook, audiobookCount],
   ]
   return (
     <View style={styles.tabs}>

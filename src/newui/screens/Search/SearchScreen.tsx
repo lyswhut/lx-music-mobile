@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, View, type TextInput } from 'react-native'
 import { Navigation } from 'react-native-navigation'
 
+import { fetchSearchAlbums, type TySearchAlbum } from '@/core/audiobook'
 import { search as searchMusic } from '@/core/search/music'
 import { search as searchSonglist } from '@/core/search/songlist'
 import { getList as getHotSearchList } from '@/core/hotSearch'
 import type { ListInfoItem } from '@/store/songlist/state'
 
 // 直连 entry 而非 '@/newui/navigation' 桶口：避免 navigation/index → register → screens → 本文件的循环引用
-import { pushNewUiSonglistDetail } from '@/newui/navigation/entry'
+import { pushNewUiAudiobookDetail, pushNewUiSonglistDetail } from '@/newui/navigation/entry'
 
 import { NewUiToastHost, SearchTop } from '@/newui/components'
 import { MoreSheet } from '@/newui/screens/Main/sheets'
@@ -20,6 +21,7 @@ import {
   NEW_UI_SEARCH_UNPLAYABLE_TOAST,
 } from '@/newui/const'
 import {
+  useAudiobookSearch,
   useApiSupport,
   useNewUiSystemBar,
   useNowPlaying,
@@ -48,8 +50,9 @@ export interface SearchScreenProps {
 }
 
 /**
- * 搜索层：全屏右推屏幕，数据走 core/search/music + core/search/songlist（'all' 合并搜索）+ core/hotSearch；
- * 「搜过的词」走本目录 searchHistory 适配层。动作为既有 playQueue / pushNewUiSonglistDetail。
+ * 搜索层：全屏右推屏幕，数据走 core/search/music + core/search/songlist（'all' 合并搜索）
+ * + core/audiobook.fetchSearchAlbums（听书专辑搜索，分页续取）+ core/hotSearch；
+ * 「搜过的词」走本目录 searchHistory 适配层。动作为既有 playQueue / pushNewUiSonglistDetail / pushNewUiAudiobookDetail。
  * 注意：真实搜索是异步的，补 loading 态；结果按提交触发，不做逐字本地过滤。
  */
 export const SearchScreen = ({ componentId }: SearchScreenProps) => {
@@ -69,6 +72,20 @@ export const SearchScreen = ({ componentId }: SearchScreenProps) => {
   const [loading, setLoading] = useState(false)
   const [songs, setSongs] = useState<LX.Music.MusicInfoOnline[]>([])
   const [pls, setPls] = useState<ListInfoItem[]>([])
+  // 听书搜索分页状态（首屏由本屏三路并发落盘，续取由 hook 游标驱动）
+  const {
+    items: audiobooks,
+    error: audiobookError,
+    total: audiobookTotal,
+    hasMore: audiobookHasMore,
+    batchLoading: audiobookBatchLoading,
+    batchFailed: audiobookBatchFailed,
+    reset: resetAudiobook,
+    setFirstPage: setAudiobookFirstPage,
+    setFirstError: setAudiobookFirstError,
+    loadNextBatch: loadAudiobookNextBatch,
+    loadMore: loadAudiobookMore,
+  } = useAudiobookSearch()
   // null = 还没从本机读完（冷启动首帧）：先不渲染历史区，避免闪一下空态那行
   const [history, setHistory] = useState<string[] | null>(peekSearchHistory)
   const [hotWords, setHotWords] = useState<string[]>([])
@@ -102,17 +119,21 @@ export const SearchScreen = ({ componentId }: SearchScreenProps) => {
   const runSearch = useCallback((word: string) => {
     const seq = ++seqRef.current
     setLoading(true)
+    resetAudiobook()
     void Promise.allSettled([
       searchMusic(word, 1, 'all'),
       searchSonglist(word, 1, 'all'),
-    ]).then(([songRes, plRes]) => {
+      fetchSearchAlbums(word, 1),
+    ]).then(([songRes, plRes, abRes]) => {
       if (seq !== seqRef.current) return
       // 单平台失败已在 core 内 catch；这里兜的是整体异常（如网络断），给空结果走空态文案
       setSongs(songRes.status === 'fulfilled' ? songRes.value : [])
       setPls(plRes.status === 'fulfilled' ? plRes.value : [])
+      if (abRes.status === 'fulfilled') setAudiobookFirstPage(word, abRes.value)
+      else setAudiobookFirstError(word)
       setLoading(false)
     })
-  }, [])
+  }, [resetAudiobook, setAudiobookFirstError, setAudiobookFirstPage])
 
   /** 落位规则每个搜索周期只执行一次的标记 */
   const landedRef = useRef(false)
@@ -128,20 +149,26 @@ export const SearchScreen = ({ componentId }: SearchScreenProps) => {
       setHistory(await rememberSearchWord(word))
     })()
     runSearch(word)
-    // 换词时先归位 song，结果回来后若 song 空而 pl 有 → 由下方落位 effect 切过去
+    // 换词时先归位 song，结果回来后若 song 空 → 由下方落位 effect 切到第一个有结果的一类
     setTab('song')
     landedRef.current = false
   }, [runSearch])
 
-  // 换词落位：song 空而 pl 有 → 翻到 pl，反向亦然。
+  // 换词落位：按 song → pl → audiobook 顺序落到第一个有结果的 tab。
   // 判定依赖 tab 且每次重跑都会 setTab，故每个搜索周期只执行一次（landedRef），
   // submit 时重置；否则用户手动切回空的一类会被立刻抢回。
   useEffect(() => {
     if (loading || !query || landedRef.current) return
     landedRef.current = true
-    if (tab === 'song' && !songs.length && pls.length) setTab('pl')
-    else if (tab === 'pl' && !pls.length && songs.length) setTab('song')
-  }, [loading, query, tab, songs.length, pls.length])
+    const counts: Record<NewUiSearchTab, number> = {
+      song: songs.length,
+      pl: pls.length,
+      audiobook: audiobooks.length,
+    }
+    if (counts[tab] > 0) return
+    const target = (['song', 'pl', 'audiobook'] as const).find(key => counts[key] > 0)
+    if (target != null) setTab(target)
+  }, [loading, query, tab, songs.length, pls.length, audiobooks.length])
 
   // —— 结果视图模型（容器算好，面板纯展示）——
   // 每首的可播态只判一次，可播数直接从这份汇总，避免整批重算两遍
@@ -193,6 +220,14 @@ export const SearchScreen = ({ componentId }: SearchScreenProps) => {
     pushNewUiSonglistDetail(componentId, info)
   }, [componentId])
 
+  const handleAudiobookPress = useCallback((item: TySearchAlbum) => {
+    pushNewUiAudiobookDetail(componentId, {
+      id: item.id,
+      title: item.title,
+      cover_url: item.cover_url,
+    })
+  }, [componentId])
+
   /** 空态「去设定里看音源」：先向存活主屏投递目标 Tab，再 pop 本层（utils/tabJump 通道）。 */
   const handleGotoSetting = useCallback(() => {
     requestNewUiTab('setting')
@@ -210,8 +245,9 @@ export const SearchScreen = ({ componentId }: SearchScreenProps) => {
     setQuery('')
     setSongs([])
     setPls([])
+    resetAudiobook()
     setLoading(false)
-  }, [])
+  }, [resetAudiobook])
 
   const handleClearText = useCallback(() => {
     resetToIdle()
@@ -264,6 +300,7 @@ export const SearchScreen = ({ componentId }: SearchScreenProps) => {
           tab={tab}
           songCount={songs.length}
           plCount={pls.length}
+          audiobookCount={audiobooks.length}
           onTabChange={setTab}
         />
       )}
@@ -278,11 +315,20 @@ export const SearchScreen = ({ componentId }: SearchScreenProps) => {
             songs={resultSongs}
             playableCount={playableCount}
             pls={pls}
+            audiobooks={audiobooks}
+            audiobookError={audiobookError}
+            audiobookTotal={audiobookTotal}
+            audiobookHasMore={audiobookHasMore}
+            audiobookBatchLoading={audiobookBatchLoading}
+            audiobookBatchFailed={audiobookBatchFailed}
             contentPaddingBottom={SEARCH.bodyPaddingBottom + bottom}
             onTabChange={setTab}
             onSongPress={handleSongPress}
             onSongMore={handleSongMore}
             onPlPress={handlePlPress}
+            onAudiobookPress={handleAudiobookPress}
+            onAudiobookEndReached={loadAudiobookNextBatch}
+            onAudiobookLoadMore={loadAudiobookMore}
             onPlayAll={handlePlayAll}
             onGotoSetting={handleGotoSetting}
           />

@@ -5,15 +5,22 @@ import settingState from '@/store/setting/state'
 import { httpFetch } from '@/utils/request'
 
 export interface ParsedPlaylistRef {
-  source: 'wy' | 'tx'
+  source: 'wy' | 'tx' | 'kg'
   id: string
 }
 
 export const parsePlaylistLink = (input: string): ParsedPlaylistRef | null => {
   const text = input.replace(/\\([&*])/g, '$1').replace(/&amp;/gi, '&')
-  const link = /(?:^|[^\w.@/-])(?:https?:\/\/)?((?:[\w-]+\.)*(?:music\.163\.com|y\.qq\.com))\/([\w./?&=#%+*-]+)/i.exec(text)
+  const link = /(?:^|[^\w.@/-])(?:https?:\/\/)?((?:[\w-]+\.)*(?:music\.163\.com|y\.qq\.com|kugou\.com))\/([\w./?&=#%+*-]+)/i.exec(text)
   const route = link ? link[2] : /(?:^|\s)\/?((?:playlist\/|details\/(?:taoge|playlist)\.html\?)[\w./?&=#%+*-]+)/i.exec(text)?.[1]
   if (!route) return null
+
+  if (link && /(?:^|\.)kugou\.com$/i.test(link[1])) {
+    const collection = /[?&](?:global_specialid|global_collection_id)=(collection_\w+)(?:[&#]|$)/i.exec(route)
+    if (collection) return { source: 'kg', id: collection[1] }
+    const special = /^yy\/special\/single\/([1-9]\d*)\.html(?:[?#]|$)/i.exec(route)
+    return special ? { source: 'kg', id: 'id_' + special[1] } : null
+  }
 
   const isQQ = link ? /y\.qq\.com$/i.test(link[1]) : /^details\//i.test(route)
   const source = isQQ ? 'tx' : 'wy'
@@ -28,7 +35,7 @@ export const parsePlaylistLink = (input: string): ParsedPlaylistRef | null => {
 }
 
 const resolveShortLink = async(input: string) => {
-  const short = /(?:^|[^\w.@/-])(?:https?:\/\/)?((?:163cn\.tv|c6\.y\.qq\.com)\/[\w./?&=%+-]+)/i.exec(input)
+  const short = /(?:^|[^\w.@/-])(?:https?:\/\/)?((?:163cn\.tv|c6\.y\.qq\.com|t\d*\.kugou\.com)\/[\w./?&=%+-]+)/i.exec(input)
   if (!short) return null
   const url = `https://${short[1].replace(/\.+$/, '')}`
   for (const method of ['head', 'get']) {

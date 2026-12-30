@@ -30,6 +30,7 @@ import { qualitys, removeMusicUrl, saveMusicUrl } from '@/utils/data'
 import { getListMusicSync } from '@/utils/listManage'
 import { getCurrentPlayback } from '@/plugins/player/playList'
 import { requestMsg } from '@/utils/message'
+import { isAndroidAudioActive } from '@/utils/nativeModules/audioDevice'
 import { getRandom } from '@/utils/common'
 import { filterList } from './utils'
 import { cancelFade, fadeInPlayback, fadeOutThen, getPlaybackIntent } from './fade'
@@ -472,6 +473,7 @@ const debouncePlay = debounceBackgroundTimer((musicInfo: LX.Player.PlayMusic) =>
 
 // 处理音乐播放
 const handlePlay = async() => {
+  cancelFocusResume()
   cancelAutoplay()
   resolvedStream = null
   cancelFade()
@@ -934,10 +936,39 @@ export const playPrev = async(isAutoToggle = false): Promise<void> => {
   })
 }
 
+// Media3 reports Paused before RemoteDuck. Only a track that was actually
+// playing can resume, and any explicit transport action cancels that intent.
+let focusTrack: { id: string } | null = null
+export const rememberPlayingTrack = () => { focusTrack = { id: global.lx.playerTrackId } }
+export const cancelFocusResume = () => { focusTrack = null }
+
+export const resumeAfterFocusLoss = async() => {
+  const track = focusTrack
+  if (!track || !settingState.setting['player.isHandleAudioFocus']) return
+
+  // Permanent loss has no matching gain event. Wait for other playback to
+  // start and then stay quiet across a brief gap between clips.
+  const start = Date.now()
+  let lastActive = 0
+  while (true) {
+    await new Promise<void>(resolve => { BackgroundTimer.setTimeout(resolve, lastActive ? 1000 : 250) })
+    const active = await isAndroidAudioActive()
+    if (focusTrack !== track || track.id != global.lx.playerTrackId || global.lx.gettingUrlId || global.lx.isPlayedStop) return
+    if (Date.now() - start >= 30 * 60 * 1000) return
+    if (active) lastActive = Date.now()
+    else if (!lastActive && Date.now() - start >= 4000) return
+    else if (lastActive && Date.now() - lastActive >= 1500) {
+      if (!playerState.isPlay && settingState.setting['player.isHandleAudioFocus']) play()
+      return
+    }
+  }
+}
+
 /**
  * 恢复播放
  */
 export const play = () => {
+  cancelFocusResume()
   if (playerState.playMusicInfo.musicInfo == null) return
   if (qualityFallback) qualityFallback.shouldPlay = true
   const queue = currentQueue()
@@ -960,6 +991,7 @@ export const play = () => {
  * 暂停播放
  */
 export const pause = async() => {
+  cancelFocusResume()
   cancelAutoplay()
   if (qualityFallback) qualityFallback.shouldPlay = false
   if (activeQueue) {
@@ -973,6 +1005,7 @@ export const pause = async() => {
  * 停止播放
  */
 export const stop = async() => {
+  cancelFocusResume()
   cancelAutoplay()
   if (isStoppingAfterCurrentTrack()) cancelTimeoutExit()
   cancelFade()

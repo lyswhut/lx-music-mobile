@@ -13,6 +13,7 @@ import { storageDataPrefix } from '@/config/constant'
 import { saveData } from '@/plugins/storage'
 import { throttle } from '@/utils/common'
 import { getSelectedManagedFolder, saveFontSize, saveViewPrevState, setSelectedManagedFolder } from '@/utils/data'
+import { isIOS } from '@/utils/tools'
 import { showPactModal as handleShowPactModal } from '@/navigation'
 import { hideDesktopLyricView } from '@/utils/nativeModules/lyricDesktop'
 import { getPersistedUriList, selectManagedFolder } from '@/utils/fs'
@@ -85,7 +86,7 @@ export const setNavActiveId = (id: Parameters<typeof commonActions.setNavActiveI
   commonActions.setNavActiveId(id)
   if (id != 'nav_setting') {
     commonActions.setLastNavActiveId(id)
-    saveViewPrevState({ id })
+    if (isIOS) saveViewPrevState({ id })
   }
 }
 

@@ -3,7 +3,8 @@ import * as screenNames from './screenNames'
 import * as navigations from './navigation'
 
 import registerScreens from './registerScreens'
-import { removeComponentId } from '@/core/common'
+import { removeComponentId, setNavActiveId } from '@/core/common'
+import { isAndroid } from '@/utils/tools'
 import { onAppLaunched } from './regLaunchedEvent'
 
 let unRegisterEvent: ReturnType<ReturnType<typeof Navigation.events>['registerScreenPoppedListener']>
@@ -26,6 +27,8 @@ const init = (callback: () => void | Promise<void>) => {
   })
   onAppLaunched(() => {
     console.log('Register app launched listener')
+    // A new Activity can reuse the JS runtime kept alive by playback.
+    if (isAndroid) setNavActiveId('nav_today')
     void callback()
   })
 }

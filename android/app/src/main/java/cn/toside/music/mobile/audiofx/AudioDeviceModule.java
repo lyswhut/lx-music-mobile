@@ -84,6 +84,14 @@ public final class AudioDeviceModule extends ReactContextBaseJavaModule {
     promise.resolve(readOutput().toMap());
   }
 
+  @ReactMethod
+  public void isAudioActive(Promise promise) {
+    boolean playing = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+        ? !audioManager.getActivePlaybackConfigurations().isEmpty()
+        : audioManager.isMusicActive();
+    promise.resolve(playing || audioManager.getMode() != AudioManager.MODE_NORMAL);
+  }
+
   private Device readOutput() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
       if (audioManager.isBluetoothA2dpOn()) return new Device("bt:default", "蓝牙设备", "bluetooth");

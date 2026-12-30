@@ -7,7 +7,8 @@ import { isTempId, isEmpty, onPlaybackState } from './utils'
 // import { play as lrcPlay, pause as lrcPause } from '@/core/lyric'
 import { exitApp } from '@/core/common'
 import { getCurrentTrackId } from './playList'
-import { pause, play, playNext, playPrev } from '@/core/player/player'
+import { onAudioDeviceChanged } from '@/utils/nativeModules/audioDevice'
+import { cancelFocusResume, pause, play, playNext, playPrev, rememberPlayingTrack, resumeAfterFocusLoss } from '@/core/player/player'
 
 let isInitialized = false
 
@@ -50,25 +51,20 @@ const registerPlaybackService = async() => {
   })
 
   TrackPlayer.addEventListener(TPEvent.RemoteStop, () => {
-    // console.log('remote-stop')
-    if (Platform.OS == 'ios') void pause()
-    else void handleExitApp('Remote Stop')
+    void pause()
   })
 
-  // TrackPlayer.addEventListener(TPEvent.RemoteDuck, async({ permanent, paused, ducking }) => {
-  //   console.log('remote-duck')
-  //   if (paused) {
-  //     store.dispatch(playerAction.setStatus({ status: STATUS.pause, text: '已暂停' }))
-  //     lrcPause()
-  //   } else {
-  //     store.dispatch(playerAction.setStatus({ status: STATUS.playing, text: '播放中...' }))
-  //     TrackPlayer.getPosition().then(position => {
-  //       lrcPlay(position * 1000)
-  //     })
-  //   }
-  // })
+  if (Platform.OS == 'android') {
+    onAudioDeviceChanged(cancelFocusResume)
+    TrackPlayer.addEventListener(TPEvent.RemoteDuck, ({ permanent, paused, ducking }) => {
+      // Transient loss is handled by Media3. A noisy route must never auto-resume.
+      if (permanent && paused) void resumeAfterFocusLoss()
+      else if (paused && !ducking) cancelFocusResume()
+    })
+  }
 
   TrackPlayer.addEventListener(TPEvent.PlaybackError, async(err: any) => {
+    cancelFocusResume()
     console.log('playback-error', err)
     global.app_event.error()
     global.app_event.playerError()
@@ -93,6 +89,7 @@ const registerPlaybackService = async() => {
         global.app_event.pause()
         break
       case TPState.Playing:
+        rememberPlayingTrack()
         global.app_event.playerPlaying()
         global.app_event.play()
         break

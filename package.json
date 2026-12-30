@@ -4,6 +4,10 @@
   "versionCode": 81,
   "private": true,
   "scripts": {
+  "postinstall": "node dependencies-patch.js",
+  "build": "webpack --config build-config/webpack.config.js --mode production",
+  "pack:android": "cd android && gradlew.bat assembleRelease"
+}
     "dev": "react-native run-android --active-arch-only",
     "ios": "react-native run-ios",
     "start": "react-native start",

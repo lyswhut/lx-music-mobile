@@ -1,88 +1,34 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-
+import { useCallback, useEffect, useRef } from 'react'
 import { search } from '@/core/search/songlist'
-import Songlist, { type SonglistProps, type SonglistType } from '@/screens/Home/Views/SongList/components/Songlist'
-import searchSonglistState, { type Source } from '@/store/search/songlist/state'
+import Songlist, { type SonglistType } from '@/screens/Home/Views/SongList/components/Songlist'
+import playlists, { type Source } from '@/store/search/songlist/state'
 
-// export type MusicListProps = Pick<OnlineListProps,
-// 'onLoadMore'
-// | 'onPlayList'
-// | 'onRefresh'
-// >
-
-export interface MusicListType {
-  loadList: (text: string, source: Source) => void
-}
-
-export default forwardRef<MusicListType, {}>((props, ref) => {
-  const listRef = useRef<SonglistType>(null)
-  const searchInfoRef = useRef<{ text: string, source: Source }>({ text: '', source: 'kw' })
-  const isUnmountedRef = useRef(false)
-  useImperativeHandle(ref, () => ({
-    async loadList(text, source) {
-      // const listDetailInfo = searchSonglistState.listDetailInfo
-      listRef.current?.setList([], source == 'all')
-      if (searchSonglistState.searchText == text && searchSonglistState.source == source && searchSonglistState.listInfos[searchSonglistState.source]!.list.length) {
-        requestAnimationFrame(() => {
-          listRef.current?.setList(searchSonglistState.listInfos[searchSonglistState.source]!.list, source == 'all')
-        })
-      } else {
-        listRef.current?.setStatus('loading')
-        const page = 1
-        searchInfoRef.current.text = text
-        searchInfoRef.current.source = source
-        return search(text, page, source).then((list) => {
-          // const result = setListInfo(listDetail, id, page)
-          if (isUnmountedRef.current) return
-          requestAnimationFrame(() => {
-            listRef.current?.setList(list, source == 'all')
-            listRef.current?.setStatus(searchSonglistState.maxPages[searchSonglistState.source] == page ? 'end' : 'idle')
-          })
-        }).catch(() => {
-          listRef.current?.setStatus('error')
-        })
-      }
-    },
-  }), [])
+export default ({ query, source, top }: { query: string, source: Source, top: number }) => {
+  const list = useRef<SonglistType>(null)
+  const request = useRef(0)
+  const info = playlists.listInfos[source]!
+  const next = useRef(1)
+  const load = useCallback((page: number, refresh = false) => {
+    const token = ++request.current
+    list.current?.setStatus(refresh ? 'refreshing' : 'loading')
+    void search(query, page, source).then(items => {
+      if (token != request.current) return
+      list.current?.setList(items, source == 'all')
+      next.current = page + 1
+      const more = source == 'all' ? Object.values(playlists.maxPages).some(limit => limit > page) : info.total > info.limit * page
+      list.current?.setStatus(more ? 'idle' : 'end')
+    }, () => {
+      if (token == request.current) list.current?.setStatus('error')
+    })
+  }, [query, source, info])
 
   useEffect(() => {
-    isUnmountedRef.current = false
-    return () => {
-      isUnmountedRef.current = true
-    }
-  }, [])
+    load(1)
+    return () => { request.current++ }
+  }, [load])
 
-
-  const handleRefresh: SonglistProps['onRefresh'] = () => {
-    const page = 1
-    listRef.current?.setStatus('refreshing')
-    search(searchInfoRef.current.text, page, searchInfoRef.current.source).then((list) => {
-      // const result = setListInfo(listDetail, searchSonglistState.listDetailInfo.id, page)
-      if (isUnmountedRef.current) return
-      listRef.current?.setList(list, searchInfoRef.current.source == 'all')
-      listRef.current?.setStatus(searchSonglistState.maxPages[searchSonglistState.source] == page ? 'end' : 'idle')
-    }).catch(() => {
-      listRef.current?.setStatus('error')
-    })
-  }
-  const handleLoadMore: SonglistProps['onLoadMore'] = () => {
-    listRef.current?.setStatus('loading')
-    const info = searchSonglistState.listInfos[searchInfoRef.current.source]!
-    const page = info.list.length ? info.page + 1 : 1
-    search(searchInfoRef.current.text, page, searchInfoRef.current.source).then((list) => {
-      // const result = setListInfo(listDetail, searchSonglistState.listDetailInfo.id, page)
-      if (isUnmountedRef.current) return
-      listRef.current?.setList(list, searchInfoRef.current.source == 'all')
-      listRef.current?.setStatus(searchSonglistState.maxPages[searchSonglistState.source] == page ? 'end' : 'idle')
-    }).catch(() => {
-      listRef.current?.setStatus('error')
-    })
-  }
-
-  return <Songlist
-    ref={listRef}
-    onRefresh={handleRefresh}
-    onLoadMore={handleLoadMore}
-  />
-})
-
+  return (
+    <Songlist ref={list} top={top} onRefresh={() => { load(1, true) }}
+      onLoadMore={() => { load(next.current) }} />
+  )
+}

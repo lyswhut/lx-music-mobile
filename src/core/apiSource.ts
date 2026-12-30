@@ -1,44 +1,42 @@
-// import { setUserApi as setUserApiAction } from '@renderer/utils/ipc'
-import musicSdk from '@/utils/musicSdk'
-// import apiSourceInfo from '@renderer/utils/musicSdk/api-source-info'
-import { updateSetting } from './common'
 import settingState from '@/store/setting/state'
-import { destroyUserApi, setUserApi } from './userApi'
-import apiSourceInfo from '@/utils/musicSdk/api-source-info'
+import { state as userApiState } from '@/store/userApi'
+import { updateSetting } from './common'
+import { destroyUserApi, setUserApi, setUserApiStatus } from './userApi'
 
 
-export const setApiSource = (apiId: string) => {
-  if (global.lx.apiInitPromise[1]) {
-    global.lx.apiInitPromise[0] = new Promise(resolve => {
-      global.lx.apiInitPromise[1] = false
-      global.lx.apiInitPromise[2] = (result: boolean) => {
-        global.lx.apiInitPromise[1] = true
+export const setApiSource = (id: string) => {
+  const init = global.lx.apiInitPromise
+  if (init[1]) {
+    init[0] = new Promise(resolve => {
+      init[1] = false
+      init[2] = (result: boolean) => {
+        init[1] = true
         resolve(result)
       }
     })
   }
-  if (/^user_api/.test(apiId)) {
-    setUserApi(apiId).catch(err => {
-      if (!global.lx.apiInitPromise[1]) global.lx.apiInitPromise[2](false)
-      console.log(err)
-      let api = apiSourceInfo.find(api => !api.disabled)
-      if (!api) return
-      if (api.id != settingState.setting['common.apiSource']) setApiSource(api.id)
-    })
-  } else {
-    // @ts-expect-error
-    global.lx.qualityList = musicSdk.supportQuality[apiId] ?? {}
+
+  global.lx.qualityList = {}
+  global.lx.apis = {}
+  const target = userApiState.list.find(api => api.id === id)
+  const currentId = settingState.setting['common.apiSource']
+  if (!id || !target || id.startsWith('user_api_builtin')) {
+    if (currentId !== '') updateSetting({ 'common.apiSource': '' })
     destroyUserApi()
-    if (!global.lx.apiInitPromise[1]) global.lx.apiInitPromise[2](true)
-    // apiSource.value = apiId
-    // void setUserApiAction(apiId)
+    setUserApiStatus(false, '')
+    init[2](false)
+    global.state_event.apiSourceUpdated('')
+    return
   }
 
-  if (apiId != settingState.setting['common.apiSource']) {
-    updateSetting({ 'common.apiSource': apiId })
-    requestAnimationFrame(() => {
-      global.state_event.apiSourceUpdated(apiId)
-    })
+  if (id !== currentId) {
+    updateSetting({ 'common.apiSource': id })
+    global.state_event.apiSourceUpdated(id)
   }
+  setUserApi(target).catch((err: Error) => {
+    if (id !== settingState.setting['common.apiSource']) return
+    setUserApiStatus(false, err.message)
+    init[2](false)
+    console.error(err)
+  })
 }
-

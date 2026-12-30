@@ -1,0 +1,164 @@
+/*
+   Copyright 2025 Kyant
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+ */
+
+// Full AGSL port of Kyant0/AndroidLiquidGlass:
+// - RoundedRectRefractionWithDispersionShaderString (SDF lens + 7-band spectral dispersion)
+// - Vibrancy color control (chroma saturation + optical luminance balance)
+// - DefaultHighlightShaderString & AmbientHighlightShaderString (45-deg bevel specular + rim)
+// - Interactive touch illumination for Android View / React Native.
+uniform shader content;
+uniform float2 size;
+uniform float dp;
+uniform float radius;
+uniform float dark;
+uniform float tint;
+uniform float refractionHeight;
+uniform float refractionAmount;
+uniform float depthEffect;
+uniform float dispersion;
+uniform float vibrancy;
+uniform float highlightStrength;
+uniform float pressGlow;
+
+float sdRoundedRect(float2 coord, float2 halfSize, float r) {
+    float2 cornerCoord = abs(coord) - (halfSize - float2(r));
+    float outside = length(max(cornerCoord, 0.0)) - r;
+    float inside = min(max(cornerCoord.x, cornerCoord.y), 0.0);
+    return outside + inside;
+}
+
+float2 gradSdRoundedRect(float2 coord, float2 halfSize, float r) {
+    float2 cornerCoord = abs(coord) - (halfSize - float2(r));
+    if (cornerCoord.x > 0.0 || cornerCoord.y > 0.0) {
+        return sign(coord) * normalize(max(cornerCoord, 0.0001));
+    } else {
+        float gradX = step(cornerCoord.y, cornerCoord.x);
+        return sign(coord) * float2(gradX, 1.0 - gradX);
+    }
+}
+
+float circleMap(float x) {
+    return 1.0 - sqrt(max(0.0, 1.0 - x * x));
+}
+
+float2 safeNormalize(float2 v) {
+    float len = length(v);
+    return len > 0.0001 ? v / len : float2(0.0, -1.0);
+}
+
+half4 main(float2 coord) {
+    float2 halfSize = max(size * 0.5, float2(1.0));
+    float2 centeredCoord = coord - halfSize;
+    float shortSide = min(halfSize.x, halfSize.y);
+    float r = min(radius, shortSide);
+    float sd = min(sdRoundedRect(centeredCoord, halfSize, r), 0.0);
+    float rh = min(refractionHeight, shortSide * 0.85);
+
+    float3 sampleColor;
+    float specularLight = 0.0;
+    float darkShadowRim = 0.0;
+
+    if (rh > 0.5 && -sd < rh) {
+        float d = circleMap(clamp(1.0 + sd / rh, 0.0, 1.0)) * refractionAmount;
+        float gradRadius = min(r * 1.5, shortSide);
+        float2 rawGrad = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);
+        float2 grad = safeNormalize(rawGrad + depthEffect * safeNormalize(centeredCoord));
+        float2 offset = -d * grad;
+        float2 refractedCoord = clamp(coord + offset, float2(0.0), size - float2(1.0));
+
+        if (dispersion > 0.01) {
+            float dispersionIntensity = dispersion * ((centeredCoord.x * centeredCoord.y) / max(halfSize.x * halfSize.y, 1.0));
+            float2 dispersedCoord = offset * dispersionIntensity;
+            float2 maxCoord = size - float2(1.0);
+
+            // 7-band ROYGCBP spectral dispersion from Kyant0/AndroidLiquidGlass
+            float3 c = float3(0.0);
+            float3 red = content.eval(clamp(refractedCoord + dispersedCoord, float2(0.0), maxCoord)).rgb;
+            c.r += red.r / 3.5;
+
+            float3 orange = content.eval(clamp(refractedCoord + dispersedCoord * (2.0 / 3.0), float2(0.0), maxCoord)).rgb;
+            c.r += orange.r / 3.5;
+            c.g += orange.g / 7.0;
+
+            float3 yellow = content.eval(clamp(refractedCoord + dispersedCoord * (1.0 / 3.0), float2(0.0), maxCoord)).rgb;
+            c.r += yellow.r / 3.5;
+            c.g += yellow.g / 3.5;
+
+            float3 green = content.eval(refractedCoord).rgb;
+            c.g += green.g / 3.5;
+
+            float3 cyan = content.eval(clamp(refractedCoord - dispersedCoord * (1.0 / 3.0), float2(0.0), maxCoord)).rgb;
+            c.g += cyan.g / 3.5;
+            c.b += cyan.b / 3.0;
+
+            float3 blue = content.eval(clamp(refractedCoord - dispersedCoord * (2.0 / 3.0), float2(0.0), maxCoord)).rgb;
+            c.b += blue.b / 3.0;
+
+            float3 purple = content.eval(clamp(refractedCoord - dispersedCoord, float2(0.0), maxCoord)).rgb;
+            c.r += purple.r / 7.0;
+            c.b += purple.b / 3.0;
+
+            sampleColor = c;
+        } else {
+            sampleColor = content.eval(refractedCoord).rgb;
+        }
+
+        // Directional + Ambient bevel highlights (DefaultHighlight + AmbientHighlight)
+        float2 lightDir = float2(-0.7071, -0.7071);
+        float facing = dot(rawGrad, lightDir);
+        float absFacing = abs(facing);
+        float primarySpec = pow(max(facing, 0.0), 1.35);
+        float oppositeBounce = pow(max(-facing, 0.0), 1.8) * 0.45;
+        float directional = primarySpec + oppositeBounce;
+
+        float distDp = -sd / max(dp, 1.0);
+        // Sharp outer specular rim (1.1dp) + soft inner glass thickness sheen (6dp)
+        float crispRim = 1.0 - smoothstep(0.25, 1.35, distDp);
+        float softBevel = 1.0 - smoothstep(0.0, 6.5, distDp);
+        float innerGlow = (1.0 - smoothstep(0.0, 14.0, distDp)) * 0.08 * absFacing;
+
+        specularLight = highlightStrength * (
+            crispRim * (0.20 + 0.62 * directional)
+            + softBevel * (0.05 + 0.24 * primarySpec + 0.08 * oppositeBounce)
+            + innerGlow
+        );
+
+        // Subtle dark ambient shadow along bottom-right edge in light mode for physical thickness
+        darkShadowRim = (1.0 - dark) * crispRim * max(-facing, 0.0) * 0.07;
+    } else {
+        sampleColor = content.eval(coord).rgb;
+    }
+
+    // Vibrancy color filter (Kyant0 ColorFilter.kt)
+    float luma = dot(sampleColor, float3(0.2126, 0.7152, 0.0722));
+    float3 vivid = clamp(mix(float3(luma), sampleColor, vibrancy), 0.0, 1.0);
+
+    // Subtle top-down glass luminosity gradient for realistic liquid depth
+    float verticalShade = clamp((centeredCoord.y / max(halfSize.y, 1.0)) * 0.5 + 0.5, 0.0, 1.0);
+    float3 lightBase = mix(float3(1.0), float3(0.977, 0.977, 0.985), verticalShade * 0.48);
+    float3 darkBase = mix(float3(0.145, 0.145, 0.165), float3(0.075, 0.075, 0.092), verticalShade * 0.65);
+    float3 base = mix(lightBase, darkBase, dark);
+
+    float3 color = mix(vivid, base, tint);
+    color = mix(color, float3(0.0), darkShadowRim);
+
+    // Apply specular bevel highlights and interactive press luminosity
+    float pressLift = pressGlow * (dark > 0.5 ? 0.14 : 0.10);
+    float totalLight = clamp(specularLight + pressLift, 0.0, 0.88);
+    color = mix(color, float3(1.0), totalLight);
+
+    return half4(color, 1.0);
+}

@@ -81,10 +81,7 @@ export default forwardRef<ChoosePathType, ChoosePathProps>(({
             message: t('storage_file_no_select_file_failed_tip'),
             bgClose: false,
           }).then((confirm) => {
-            if (!confirm) {
-              toast(t('disagree_tip'), 'long')
-              return
-            }
+            if (!confirm) return
             updateSetting({ 'common.useSystemFileSelector': false })
             void handleOpenExternalStorage(options)
           })
@@ -93,9 +90,7 @@ export default forwardRef<ChoosePathType, ChoosePathProps>(({
     },
   }))
 
-  const handleTipsCancel = () => {
-    toast(t('disagree_tip'), 'long')
-  }
+  const handleTipsCancel = () => {}
   const handleTipsConfirm = () => {
     confirmAlertRef.current?.setVisible(false)
     void requestStoragePermission().then(result => {

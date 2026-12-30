@@ -1,124 +1,100 @@
 import { memo, useMemo, useEffect, useRef, useState, useCallback } from 'react'
-import { View, TouchableOpacity } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import PagerView, { type PagerViewOnPageSelectedEvent } from 'react-native-pager-view'
-import Header from './components/Header'
-import { Icon } from '@/components/common/Icon'
+import AppIcon from '@/components/common/AppIcon'
+import Header, { HeaderButton } from './components/Header'
+import { HotCommentsContext } from './components/CommentFloor'
+import { type CommentPageProps } from './components/List'
+import Glass, { useGlassColors } from '@/components/common/Glass'
+import GlassTabs from '@/components/common/GlassTabs'
+import SpringPressable from '@/components/common/SpringPressable'
 import CommentHot from './CommentHot'
 import CommentNew from './CommentNew'
-import { createStyle, toast } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { haptic } from '@/utils/haptics'
+import music from '@/utils/musicSdk'
+import { useResponsive } from '@/utils/responsive'
 import Text from '@/components/common/Text'
 import { useI18n } from '@/lang'
 import { COMPONENT_IDS } from '@/config/constant'
 import { setComponentId } from '@/core/common'
 import PageContent from '@/components/PageContent'
-import playerState from '@/store/player/state'
-import { scaleSizeH } from '@/utils/pixelRatio'
-import { BorderWidths } from '@/theme'
+import { usePlayMusicInfo } from '@/store/player/hook'
 
-type ActiveId = 'hot' | 'new'
+const TABS = ['hot', 'new'] as const
+type ActiveId = typeof TABS[number]
 
-const BAR_HEIGHT = scaleSizeH(34)
-
-const HeaderItem = ({ id, label, isActive, onPress }: {
+const CommentPage = memo(({ id, active, musicInfo, onUpdateTotal, refreshRef }: CommentPageProps & {
   id: ActiveId
-  label: string
-  isActive: boolean
-  onPress: (id: ActiveId) => void
-}) => {
-  const theme = useTheme()
-  // console.log(theme)
-  const components = useMemo(() => (
-    <TouchableOpacity style={styles.tabBtn} onPress={() => { !isActive && onPress(id) }}>
-      <Text color={isActive ? theme['c-primary-font-active'] : theme['c-font']}>{label}</Text>
-    </TouchableOpacity>
-  ), [isActive, theme, label, onPress, id])
-
-  return components
-}
-
-const HotCommentPage = memo(({ activeId, musicInfo, onUpdateTotal }: {
-  activeId: ActiveId
-  musicInfo: LX.Music.MusicInfoOnline
-  onUpdateTotal: (total: number) => void
+  active: boolean
 }) => {
   const initedRef = useRef(false)
-  const comment = useMemo(() => <CommentHot musicInfo={musicInfo} onUpdateTotal={onUpdateTotal} />, [musicInfo, onUpdateTotal])
-  switch (activeId) {
-    case 'hot':
-      if (!initedRef.current) initedRef.current = true
-      return comment
-    default:
-      return initedRef.current ? comment : null
-  }
+  if (active) initedRef.current = true
+  if (!initedRef.current) return null
+  const Page = id == 'hot' ? CommentHot : CommentNew
+  return (
+    <HotCommentsContext.Provider value={id == 'hot'}>
+      <Page musicInfo={musicInfo} onUpdateTotal={onUpdateTotal} refreshRef={active ? refreshRef : null} />
+    </HotCommentsContext.Provider>
+  )
 })
 
-const NewCommentPage = memo(({ activeId, musicInfo, onUpdateTotal }: {
-  activeId: ActiveId
-  musicInfo: LX.Music.MusicInfoOnline
-  onUpdateTotal: (total: number) => void
-}) => {
-  const initedRef = useRef(false)
-  const comment = useMemo(() => <CommentNew musicInfo={musicInfo} onUpdateTotal={onUpdateTotal} />, [musicInfo, onUpdateTotal])
-  switch (activeId) {
-    case 'new':
-      if (!initedRef.current) initedRef.current = true
-      return comment
-    default:
-      return initedRef.current ? comment : null
-  }
-})
-
-const TABS = [
-  'hot',
-  'new',
-] as const
 const getMusicInfo = (musicInfo: LX.Player.PlayMusic | null) => {
   if (!musicInfo) return null
   return 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo
 }
+
 export default memo(({ componentId }: {
   componentId: string
 }) => {
-  const pagerViewRef = useRef<PagerView>(null)
   const [activeId, setActiveId] = useState<ActiveId>('hot')
-  const [musicInfo, setMusicInfo] = useState<LX.Music.MusicInfo | null>(getMusicInfo(playerState.playMusicInfo.musicInfo))
-  const t = useI18n()
-  const theme = useTheme()
-  const [total, setTotal] = useState({ hot: 0, new: 0 })
+  const playing = getMusicInfo(usePlayMusicInfo().musicInfo)
+  const [musicInfo, setMusicInfo] = useState(playing)
 
   useEffect(() => {
     setComponentId(COMPONENT_IDS.comment, componentId)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [componentId])
 
-  const tabs = useMemo(() => {
-    return [
-      { id: TABS[0], label: t('comment_tab_hot', { total: total.hot ? `(${total.hot})` : '' }) },
-      { id: TABS[1], label: t('comment_tab_new', { total: total.new ? `(${total.new})` : '' }) },
-    ] as const
-  }, [total, t])
+  return (
+    <PageContent>
+      <CommentContent
+        key={musicInfo?.id}
+        musicInfo={musicInfo}
+        onSync={playing && playing.id != musicInfo?.id ? () => { setMusicInfo(playing) } : undefined}
+        activeId={activeId}
+        setActiveId={setActiveId}
+      />
+    </PageContent>
+  )
+})
+
+const CommentContent = ({ musicInfo, onSync, activeId, setActiveId }: {
+  musicInfo: LX.Music.MusicInfo | null
+  onSync?: () => void
+  activeId: ActiveId
+  setActiveId: (id: ActiveId) => void
+}) => {
+  const pagerViewRef = useRef<PagerView>(null)
+  const refreshRef = useRef<() => void>(null)
+  const [total, setTotal] = useState<Partial<Record<ActiveId, number>>>({})
+  const t = useI18n()
+  const { isTablet } = useResponsive()
+  const { theme, accent, primaryText, divider, radii } = useGlassColors()
+  const supported = !!musicInfo?.id && musicInfo.source != 'local' && !!music[musicInfo.source].comment
+
+  const tabs = useMemo(() => TABS.map(id => {
+    const count = total[id]
+    return { id, label: t(`comment_tab_${id}`, { total: count == null ? '' : `(${count})` }).trim() }
+  }), [total, t])
 
   const toggleTab = useCallback((id: ActiveId) => {
+    if (id == activeId) return
     setActiveId(id)
-    pagerViewRef.current?.setPage(TABS.findIndex(tab => tab == id))
-  }, [])
+    pagerViewRef.current?.setPage(TABS.indexOf(id))
+  }, [activeId, setActiveId])
 
   const onPageSelected = useCallback(({ nativeEvent }: PagerViewOnPageSelectedEvent) => {
     setActiveId(TABS[nativeEvent.position])
-  }, [])
-
-  const refreshComment = useCallback(() => {
-    if (!playerState.playMusicInfo.musicInfo) return
-    let playerMusicInfo = playerState.playMusicInfo.musicInfo
-    if ('progress' in playerMusicInfo) playerMusicInfo = playerMusicInfo.metadata.musicInfo
-
-    if (musicInfo && musicInfo.id == playerMusicInfo.id) {
-      toast(t('comment_refresh', { name: musicInfo.name }))
-      return
-    }
-    setMusicInfo(playerMusicInfo)
-  }, [musicInfo, t])
+  }, [setActiveId])
 
   const setHotTotal = useCallback((total: number) => {
     setTotal(totalInfo => ({ ...totalInfo, hot: total }))
@@ -127,88 +103,74 @@ export default memo(({ componentId }: {
     setTotal(totalInfo => ({ ...totalInfo, new: total }))
   }, [])
 
-  const commentComponent = useMemo(() => {
-    return (
-      <View style={styles.container}>
-        <View style={{ ...styles.tabHeader, borderBottomColor: theme['c-border-background'], height: BAR_HEIGHT }}>
-          <View style={styles.left}>
-            {tabs.map(({ id, label }) => <HeaderItem id={id} label={label} key={id} isActive={activeId == id} onPress={toggleTab} />)}
-          </View>
-          <View>
-            <TouchableOpacity onPress={refreshComment} style={{ ...styles.btn, width: BAR_HEIGHT }}>
-              <Icon name="available_updates" size={20} color={theme['c-600']} />
-            </TouchableOpacity>
-          </View>
-        </View>
-        <PagerView
-          ref={pagerViewRef}
-          onPageSelected={onPageSelected}
-          // onPageScrollStateChanged={onPageScrollStateChanged}
-          style={styles.pagerView}
-        >
-          <View collapsable={false} style={styles.pageStyle}>
-            <HotCommentPage activeId={activeId} musicInfo={musicInfo as LX.Music.MusicInfoOnline} onUpdateTotal={setHotTotal} />
-          </View>
-          <View collapsable={false} style={styles.pageStyle}>
-            <NewCommentPage activeId={activeId} musicInfo={musicInfo as LX.Music.MusicInfoOnline} onUpdateTotal={setNewTotal} />
-          </View>
-        </PagerView>
-      </View>
-    )
-  }, [activeId, musicInfo, onPageSelected, refreshComment, setHotTotal, setNewTotal, tabs, theme, toggleTab])
-
   return (
-    <PageContent>
-      {
-        musicInfo == null
-          ? null
-          : <>
-            <Header musicInfo={musicInfo} />
-            {
-              musicInfo.source == 'local'
-                ? (
-                <View style={{ ...styles.container, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text>{t('comment_not support')}</Text>
-                </View>
-                  )
-                : commentComponent
-            }
-        </>
-      }
-
-    </PageContent>
+    <View style={[styles.content, isTablet && styles.tabletContent]}>
+      <Header musicInfo={musicInfo}>
+        {supported && (
+          <View style={styles.controls}>
+            <View style={styles.tabs}>
+              <GlassTabs compact items={tabs} value={activeId} onChange={toggleTab} />
+            </View>
+            <HeaderButton icon="refresh" label={t('charts_retry')} onPress={() => { refreshRef.current?.() }} />
+          </View>
+        )}
+      </Header>
+      {onSync && (
+        <View style={[styles.banner, { borderColor: divider, borderRadius: radii.card }]}>
+          <Glass radius={radii.card} variant="chip" />
+          <AppIcon name="repeat" size={20} color={accent} />
+          <Text size={13} style={styles.notice} accessibilityLiveRegion="polite">{t('comment_song_changed')}</Text>
+          <SpringPressable
+            accessibilityRole="button"
+            contentStyle={[styles.sync, { backgroundColor: accent }]}
+            onPress={() => {
+              haptic.tick()
+              onSync()
+            }}
+          >
+            <Text size={13} color={primaryText} style={styles.syncText}>{t('comment_sync_now')}</Text>
+          </SpringPressable>
+        </View>
+      )}
+      {!supported
+        ? <View style={styles.unsupported}>
+            <Text color={theme['c-650']}>{t('comment_not support')}</Text>
+          </View>
+        : <PagerView ref={pagerViewRef} initialPage={TABS.indexOf(activeId)} onPageSelected={onPageSelected} style={styles.pagerView}>
+            {TABS.map(id => (
+              <View key={id} collapsable={false} style={styles.pageStyle}>
+                <CommentPage id={id} active={activeId == id} musicInfo={musicInfo}
+                  onUpdateTotal={id == 'hot' ? setHotTotal : setNewTotal} refreshRef={refreshRef} />
+              </View>
+            ))}
+          </PagerView>}
+    </View>
   )
-})
+}
 
-const styles = createStyle({
-  container: {
-    flex: 1,
-  },
-  tabHeader: {
+const styles = StyleSheet.create({
+  content: { flex: 1 },
+  tabletContent: { width: '100%', maxWidth: 880, alignSelf: 'center' },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
+  tabs: { flex: 1 },
+  banner: {
     flexDirection: 'row',
-    // paddingLeft: 10,
-    paddingRight: 10,
-    // justifyContent: 'center',
-    borderBottomWidth: BorderWidths.normal,
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingLeft: 14,
+    paddingRight: 8,
+    paddingVertical: 8,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  left: {
+  notice: { flex: 1, fontWeight: '500' },
+  sync: { paddingHorizontal: 13, minHeight: 36, justifyContent: 'center', borderRadius: 18 },
+  syncText: { fontWeight: '700' },
+  unsupported: {
     flex: 1,
-    flexDirection: 'row',
-    paddingLeft: 5,
-  },
-  tabBtn: {
-    // flex: 1,
-    paddingLeft: 10,
-    paddingRight: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    height: '100%',
-  },
-  btn: {
-    // flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: '100%',
   },
   pagerView: {
     flex: 1,

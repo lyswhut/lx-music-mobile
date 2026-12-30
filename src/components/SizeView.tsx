@@ -1,9 +1,27 @@
 import { memo, useCallback, useRef, useEffect } from 'react'
-import { type LayoutChangeEvent, StyleSheet, View, StatusBar, Dimensions } from 'react-native'
+import { type LayoutChangeEvent, StyleSheet, View, StatusBar, Dimensions, Platform, useWindowDimensions } from 'react-native'
 import commonState from '@/store/common/state'
 import settingState from '@/store/setting/state'
 import { setStatusbarHeight } from '@/core/common'
-import { windowSizeTools, getWindowSize } from '@/utils/windowSizeTools'
+import { getSafeAreaInsets } from '@/utils/nativeModules/utils'
+import { windowSizeTools, getWindowSize, setSafeAreaInsets } from '@/utils/windowSizeTools'
+
+const IOSSizeView = () => {
+  const { width, height } = useWindowDimensions()
+  useEffect(() => {
+    const size = windowSizeTools.getSize()
+    if (size.width != width || size.height != height) windowSizeTools.setWindowSize(width, height)
+
+    let active = true
+    void getSafeAreaInsets().then(insets => {
+      if (!active) return
+      setStatusbarHeight(insets.top)
+      setSafeAreaInsets(insets)
+    })
+    return () => { active = false }
+  }, [width, height])
+  return null
+}
 
 const getStatusbarHeight = (winHeight: number, layoutHeight: number) => {
   const height = (!settingState.setting['common.alwaysKeepStatusbarHeight'] &&
@@ -14,7 +32,7 @@ const getStatusbarHeight = (winHeight: number, layoutHeight: number) => {
   return height
 }
 
-export default memo(() => {
+const AndroidSizeView = memo(() => {
   const currentHeightRef = useRef(commonState.statusbarHeight)
   const sizeRef = useRef([0, 0])
   const dimensionsChangedRef = useRef(true)
@@ -69,4 +87,6 @@ export default memo(() => {
   }, [])
   return (<View style={StyleSheet.absoluteFill} onLayout={handleLayout} />)
 }, () => true)
+
+export default Platform.OS == 'ios' ? IOSSizeView : AndroidSizeView
 

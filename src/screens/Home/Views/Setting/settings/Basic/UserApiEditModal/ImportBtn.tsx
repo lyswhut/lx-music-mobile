@@ -51,7 +51,7 @@ export default ({ btnStyle }: BtnProps) => {
     <DorpDownMenu
       btnStyle={btnStyle}
       menus={importTypes}
-      center
+      title={t('user_api_btn_import')}
       onPress={handleAction}
     >
       <Text size={14} color={theme['c-button-font']}>{t('user_api_btn_import')}</Text>

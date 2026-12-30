@@ -1,12 +1,12 @@
-import { useRef, useImperativeHandle, forwardRef, useState, useEffect } from 'react'
+import { useRef, useImperativeHandle, forwardRef, useEffect } from 'react'
 import SearchTipList, { type SearchTipListProps as _SearchTipListProps, type SearchTipListType } from '@/components/SearchTipList'
 import { debounce } from '@/utils'
 import { searchListMusic } from './listAction'
 import Button from '@/components/common/Button'
-import { createStyle } from '@/utils/tools'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
-import { View } from 'react-native'
+import { useI18n } from '@/lang'
+import { StyleSheet, View } from 'react-native'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { getListMusics } from '@/core/list'
 import listState from '@/store/list/state'
@@ -15,10 +15,10 @@ type SearchTipListProps = _SearchTipListProps<LX.Music.MusicInfo>
 interface ListMusicSearchProps {
   onScrollToInfo: (info: LX.Music.MusicInfo) => void
 }
-export const ITEM_HEIGHT = scaleSizeH(46)
+export const ITEM_HEIGHT = scaleSizeH(56)
 
 export interface ListMusicSearchType {
-  search: (keyword: string, height: number) => void
+  search: (keyword: string) => void
   hide: () => void
 }
 
@@ -30,19 +30,18 @@ export const debounceSearchList = debounce((text: string, list: LX.List.ListMusi
 
 export default forwardRef<ListMusicSearchType, ListMusicSearchProps>(({ onScrollToInfo }, ref) => {
   const searchTipListRef = useRef<SearchTipListType<LX.Music.MusicInfo>>(null)
-  const [visible, setVisible] = useState(false)
   const currentListIdRef = useRef('')
   const currentKeywordRef = useRef('')
   const theme = useTheme()
+  const t = useI18n()
 
-  const handleShowList = (keyword: string, height: number) => {
-    searchTipListRef.current?.setHeight(height)
+  const handleShowList = (keyword: string) => {
     currentKeywordRef.current = keyword
     const id = currentListIdRef.current = listState.activeListId
     if (keyword) {
       void getListMusics(id).then(list => {
         debounceSearchList(keyword, list, (list) => {
-          if (currentListIdRef.current != id) return
+          if (currentListIdRef.current != id || currentKeywordRef.current != keyword) return
           searchTipListRef.current?.setList(list)
         })
       })
@@ -52,15 +51,7 @@ export default forwardRef<ListMusicSearchType, ListMusicSearchProps>(({ onScroll
   }
 
   useImperativeHandle(ref, () => ({
-    search(keyword, height) {
-      if (visible) handleShowList(keyword, height)
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          handleShowList(keyword, height)
-        })
-      }
-    },
+    search: handleShowList,
     hide() {
       currentKeywordRef.current = ''
       currentListIdRef.current = ''
@@ -100,7 +91,7 @@ export default forwardRef<ListMusicSearchType, ListMusicSearchProps>(({ onScroll
           <Text numberOfLines={1}>{item.name}</Text>
           <Text style={styles.subName} numberOfLines={1} size={12} color={theme['c-font-label']}>{item.singer} ({item.meta.albumName})</Text>
         </View>
-        <Text style={styles.itemSource} size={12} color={theme['c-font-label']}>{item.source}</Text>
+        <Text style={styles.itemSource} size={12} color={theme['c-font-label']}>{t(`source_${item.source}`)}</Text>
       </Button>
     )
   }
@@ -110,20 +101,18 @@ export default forwardRef<ListMusicSearchType, ListMusicSearchProps>(({ onScroll
   }
 
   return (
-    visible
-      ? <SearchTipList
-          ref={searchTipListRef}
-          renderItem={renderItem}
-          onPressBg={() => searchTipListRef.current?.setList([])}
-          keyExtractor={getkey}
-          getItemLayout={getItemLayout}
-        />
-      : null
+    <SearchTipList
+      ref={searchTipListRef}
+      renderItem={renderItem}
+      onPressBg={() => searchTipListRef.current?.setList([])}
+      keyExtractor={getkey}
+      getItemLayout={getItemLayout}
+    />
   )
 })
 
 
-const styles = createStyle({
+const styles = StyleSheet.create({
   item: {
     height: ITEM_HEIGHT,
     flexDirection: 'row',

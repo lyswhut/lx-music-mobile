@@ -1,70 +1,59 @@
-import { forwardRef, useImperativeHandle, useMemo, useState } from 'react'
+import { forwardRef, useImperativeHandle, useState } from 'react'
 
 import Basic from './settings/Basic'
 import Player from './settings/Player'
-import LyricDesktop from './settings/LyricDesktop'
-import Search from './settings/Search'
-import List from './settings/List'
+import Source from './settings/Source'
+import Other from './settings/Other'
 import Sync from './settings/Sync'
 import Backup from './settings/Backup'
-import Other from './settings/Other'
+import Advanced from './settings/Advanced'
 import Version from './settings/Version'
 import About from './settings/About'
+import { getActiveTarget, type SettingTarget } from './Vertical/sections'
 
-export const SETTING_SCREENS = [
-  'basic',
-  'player',
-  'lyric_desktop',
-  'search',
-  'list',
-  'sync',
-  'backup',
-  'other',
-  'version',
-  'about',
-] as const
+export type { SettingScreenIds } from './Vertical/sections'
 
-export type SettingScreenIds = typeof SETTING_SCREENS[number]
+const SyncAndBackup = () => (
+  <>
+    <Sync />
+    <Backup />
+  </>
+)
 
-// interface MainProps {
-//   onUpdateActiveId: (id: string) => void
-// }
-export interface MainType {
-  setActiveId: (id: SettingScreenIds) => void
+const screens = {
+  basic: Basic,
+  player: Player,
+  source: Source,
+  other: Other,
+  sync: SyncAndBackup,
+  version: Version,
+  about: About,
 }
 
-const Main = forwardRef<MainType, {}>((props, ref) => {
-  const [id, setId] = useState(global.lx.settingActiveId)
+export const SettingDetail = ({ id, panel }: SettingTarget) => {
+  if (id == 'advanced') return <Advanced panel={panel} />
+  const Screen = screens[id]
+  return <Screen />
+}
+
+export interface MainType {
+  setActiveId: (target: SettingTarget) => void
+}
+
+const Main = forwardRef<MainType>((props, ref) => {
+  const [target, setTarget] = useState(getActiveTarget)
 
   useImperativeHandle(ref, () => ({
-    setActiveId(id) {
+    setActiveId(target) {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          setId(id)
+          setTarget(target)
         })
       })
     },
   }))
 
-  const component = useMemo(() => {
-    switch (id) {
-      case 'player': return <Player />
-      case 'lyric_desktop': return <LyricDesktop />
-      case 'search': return <Search />
-      case 'list': return <List />
-      case 'sync': return <Sync />
-      case 'backup': return <Backup />
-      case 'other': return <Other />
-      case 'version': return <Version />
-      case 'about': return <About />
-      case 'basic':
-      default: return <Basic />
-    }
-  }, [id])
-
-  return component
+  return <SettingDetail {...target} />
 })
 
-
 export default Main
-

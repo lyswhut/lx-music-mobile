@@ -1,66 +1,110 @@
-<p align="center"><a href="https://github.com/lyswhut/lx-music-mobile"><img width="200" src="https://github.com/lyswhut/lx-music-mobile/blob/master/doc/images/icon.png" alt="lx-music logo"></a></p>
-
-<h1 align="center">LX Music 移动版</h1>
-
 <p align="center">
-  <a href="https://github.com/lyswhut/lx-music-mobile/releases"><img src="https://img.shields.io/github/release/lyswhut/lx-music-mobile" alt="Release version"></a>
-  <a href="https://github.com/lyswhut/lx-music-mobile/actions/workflows/release.yml"><img src="https://github.com/lyswhut/lx-music-mobile/workflows/Build/badge.svg" alt="Build status"></a>
-  <a href="https://github.com/lyswhut/lx-music-mobile/actions/workflows/beta-pack.yml"><img src="https://github.com/lyswhut/lx-music-mobile/workflows/Build%20Beta/badge.svg" alt="Build status"></a>
-  <a href="https://github.com/facebook/react-native"><img src="https://img.shields.io/github/package-json/dependency-version/lyswhut/lx-music-mobile/react-native/master" alt="React native version"></a>
-  <!-- <a href="https://github.com/lyswhut/lx-music-mobile/releases"><img src="https://img.shields.io/github/downloads/lyswhut/lx-music-mobile/latest/total" alt="Downloads"></a> -->
-  <a href="https://github.com/lyswhut/lx-music-mobile/tree/dev"><img src="https://img.shields.io/github/package-json/v/lyswhut/lx-music-mobile/dev" alt="Dev branch version"></a>
-  <!-- <a href="https://github.com/lyswhut/lx-music-mobile/blob/master/LICENSE"><img src="https://img.shields.io/github/license/lyswhut/lx-music-mobile" alt="License"></a> -->
+  <img src="android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="88" alt="云商音乐图标">
 </p>
 
-<p align="center">一个基于 React Native 开发的音乐软件</p>
+<h1 align="center">YunTone · 云商音乐</h1>
 
-## 说明
+<p align="center">发现新歌，整理歌单，回听那些差点忘掉的收藏。</p>
 
-所用技术栈：
+<p align="center">
+  <a href="#界面演示">界面演示</a> ·
+  <a href="#开始使用">开始使用</a> ·
+  <a href="#构建与安装">构建与安装</a> ·
+  <a href="#项目协议">项目协议</a>
+</p>
 
-- React Native
-- Redux
+**YunTone 改自 [LX Music 移动版（洛雪音乐）](https://github.com/lyswhut/lx-music-mobile)**，在其基础上重新设计了首页、资料库和播放页，并增加了 iOS 适配。项目独立维护，感谢 LX Music 作者及社区贡献者。
 
-已支持的平台：
+> 登录后会加载账号音源，退出后清除。也可以手动导入有权使用的音源。仓库和安装包不含音源脚本和上游密钥。
 
-- Android 5 及以上
+## 界面演示
 
-***注：目前没有计划支持 iOS 和 HarmonyOS NEXT**。*<br>
-*桌面版项目地址：<https://github.com/lyswhut/lx-music-desktop>*<br>
-*LX Music 项目发展调整与新项目计划：https://github.com/lyswhut/lx-music-desktop/issues/1912*
+<p align="center">
+  <img src="doc/images/yuntone-daily.gif" width="42%" alt="从首页进入每日推荐，查看曲目和歌曲菜单">
+  &nbsp;&nbsp;
+  <img src="doc/images/yuntone-player.gif" width="42%" alt="从播放页查看可用音质，在封面与逐行歌词之间切换">
+</p>
 
-软件变化请查看[更新日志](https://github.com/lyswhut/lx-music-mobile/blob/master/CHANGELOG.md)。
+<p align="center"><sub>Android 实录 · 左侧为每日推荐与歌曲菜单，右侧为音质与歌词。可用音质取决于曲目和播放来源。</sub></p>
 
-软件下载请查看 [GitHub Releases](https://github.com/lyswhut/lx-music-mobile/releases)。
+## 可以做什么
 
-使用常见问题请参阅[移动版常见问题](https://lyswhut.github.io/lx-music-doc/mobile/faq)。
+| 页面 | 常用操作 |
+| --- | --- |
+| 首页 | 看每日推荐、最近播放和新歌，按自己的习惯调整栏目顺序。 |
+| 排行榜与搜索 | 按榜单找歌，搜索歌曲、歌手、专辑和歌单。 |
+| 资料库 | 导入网易云音乐或 QQ 音乐歌单，整理收藏、已下载歌曲和最近播放记录。 |
+| 智能歌单 | 根据本机听歌记录找回久未播放的收藏，查看常听却没收藏的歌曲。 |
+| 播放页 | 切换封面与歌词，调整歌词时间，选取歌词生成分享海报。 |
 
-目前本项目的原始发布地址只有 [**GitHub**](https://github.com/lyswhut/lx-music-mobile/releases)，其他渠道均为第三方转载发布，与本项目无关！
+## 开始使用
 
-为了提高使用门槛，本软件内的默认设置、UI 操作不以新手友好为目标，所以使用前建议先根据你的喜好浏览调整一遍软件设置，阅读一遍[音乐播放列表机制](https://lyswhut.github.io/lx-music-doc/mobile/faq/playlist)。
+进入 **资料库 → 设置 → 数据同步** 登录，登录有效期为 30 天。首次登录的账号接收本机已有资料。切换账号或退出后，应用会重新加载对应的本机资料库。管理员可在同一页管理普通账号。
 
-### 数据同步服务
+同步默认关闭。开启后会合并两端歌单，首次同步采用云端设置，随后自动同步各自的变更。关闭后仅保留本机修改，已上传的数据仍留在云端。音源脚本、个人密钥、本地音乐文件及离线下载不随资料库同步。
 
-从 v1.0.0 起，我们发布了一个独立的[数据同步服务](https://github.com/lyswhut/lx-music-sync-server#readme)。如果你有服务器，可以将其部署到服务器上作为私人多端同步服务使用，详情看该项目说明。
+Android 开发版从 1.9.6 起会在启动时检查更新。有新版时可在公告里点 **下载更新**，也可到 **设置 → 软件更新 → 检查更新** 手动查看。首次安装可能要允许云商音乐安装应用，然后回到公告点 **安装**。
 
-## 贡献代码
+### 手动导入音源
 
-本项目欢迎 PR，但为了 PR 能顺利合并，需要注意以下几点：
+1. 打开 **资料库**，点右上角设置按钮，进入 **音源管理**。
+2. 选择 **自定义源管理 → 导入**，从本地导入自己信任的 `.js` 脚本，或使用自己的在线地址。
+3. 返回音源管理，选中刚导入的项目。看到 **初始化成功** 后再尝试播放。
 
-- 对于添加新功能的 PR，建议在提交 PR 前先创建 Issue 进行说明，以确认该功能是否确实需要；
-- 对于修复 bug 的 PR，请提供修复前后的说明及重现方式；
-- 对于其他类型的 PR，则适当附上说明。
+导入歌单只会读取曲目信息。第三方脚本能发起网络请求，请先核对来源和权限，不要把脚本、访问密钥或个人配置提交到仓库。
 
-贡献代码步骤：
+首页天气开启自动定位时，会通过 ipwho.is 或 GeoJS 根据网络出口 IP 估算城市，再向 Open-Meteo 请求天气。
 
-1. 参照[源码使用方法](https://lyswhut.github.io/lx-music-doc/mobile/use-source-code)设置开发环境；
-2. 克隆本仓库代码并切换至 `dev` 分支进行开发；
-3. 提交 PR 至 `dev` 分支。
+## 构建与安装
 
-<!--
-## 用户界面
+### iOS · 实验性支持
 
-<p><img width="100%" src="https://github.com/lyswhut/lx-music-mobile/blob/master/doc/images/app.png" alt="lx-music mobile UI"></p> -->
+最低系统版本为 iOS 14。桌面歌词、状态栏歌词和均衡器等 Android 专属功能在 iOS 上不可用。
+
+1. 在自己的仓库启用 GitHub Actions，打开 [iOS IPA 工作流](https://github.com/fantarunning/yuntone/actions/workflows/ios-build.yml)，选择 **Run workflow**。使用 GitHub 托管环境时选 `macos-15`。
+2. 构建成功后，登录 GitHub，在该次运行的 **Artifacts** 中下载 `yuntone-unsigned.ipa`。
+3. 这是面向真机的未签名 Release 包，安装到 iPhone 前需自行签名。Apple 账号和签名证书无需上传到仓库。
+
+<details>
+<summary>在 Mac 上用 Xcode 调试</summary>
+
+准备 Node.js 20、Xcode 16.2 和 CocoaPods。在仓库根目录运行
+
+```sh
+npm ci
+(cd ios && pod install)
+open ios/LxMusicMobile.xcworkspace
+```
+
+选择 `LxMusicMobile` scheme。调试真机时，在 Signing & Capabilities 选择自己的开发团队，并配置可用的 Bundle Identifier。Debug 模式需在项目根目录运行 `npm start`。
+
+</details>
+
+### Android
+
+开发环境使用 Node.js 20、JDK 17、Android SDK Platform 36、Build Tools 35.0.0 和 NDK 26.1.10909125。配置好 `JAVA_HOME`、`ANDROID_HOME` 后，在项目根目录安装依赖并启动 Metro。
+
+```sh
+npm ci
+npm start
+```
+
+连接测试设备或启动模拟器，在另一个终端执行以下命令。示例使用仓库自带的调试证书，仅供本地调试。
+
+```sh
+cd android
+./gradlew :app:installDebug -PMYAPP_UPLOAD_STORE_FILE=debug.keystore -PMYAPP_UPLOAD_STORE_PASSWORD=android -PMYAPP_UPLOAD_KEY_ALIAS=androiddebugkey -PMYAPP_UPLOAD_KEY_PASSWORD=android
+```
+
+Windows PowerShell 下将 `./gradlew` 换成 `.\gradlew.bat`。发布时请使用自己的签名文件，在本地 `android/keystore.properties` 配置 `storeFile`、`storePassword`、`keyAlias`、`keyPassword`，再执行 `:app:assembleRelease`。APK 输出到 `android/app/build/outputs/apk/release/`。
+
+Android 开发版发新包时，同时递增 `package.json` 的 `version` 和 `versionCode`，沿用原签名。先在更新站点的 `/yuntone/` 路径发布各架构的 `yuntone-v<版本>-<ABI>.apk`，再将版本号、公告和每个 APK 的小写 SHA-256 写入 [publish/android.json](publish/android.json)，发布到同一路径。客户端会校验下载文件后再调起系统安装。
+
+## 来源与许可
+
+- 上游项目为 [lyswhut/lx-music-mobile](https://github.com/lyswhut/lx-music-mobile)，本仓库保留原提交历史、[LICENSE](LICENSE) 和下方原项目协议。
+- 界面所用第三方资源的许可见 [AndroidLiquidGlass 与 Material Icons](android/app/src/main/assets/licenses/)。
+- 请尊重音乐版权，支持正版。
 
 ## 项目协议
 

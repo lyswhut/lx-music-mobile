@@ -1,6 +1,6 @@
 import { useMemo, useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import { useI18n } from '@/lang'
-import Menu, { type MenuType, type Position } from '@/components/common/Menu'
+import Menu from '@/components/common/Menu'
 
 export interface SelectInfo {
   listId: string
@@ -15,29 +15,18 @@ export interface ListMenuProps {
   onHideMenu: () => void
 }
 export interface ListMenuType {
-  show: (selectInfo: SelectInfo, position: Position) => void
-}
-
-export type {
-  Position,
+  show: (selectInfo: SelectInfo) => void
 }
 
 export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
   const t = useI18n()
   const [visible, setVisible] = useState(false)
-  const menuRef = useRef<MenuType>(null)
   const selectInfoRef = useRef<SelectInfo>(initSelectInfo as SelectInfo)
 
   useImperativeHandle(ref, () => ({
-    show(selectInfo, position) {
+    show(selectInfo) {
       selectInfoRef.current = selectInfo
-      if (visible) menuRef.current?.show(position)
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          menuRef.current?.show(position)
-        })
-      }
+      setVisible(true)
     },
   }))
 
@@ -62,10 +51,9 @@ export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
     }
   }
 
-  return (
-    visible
-      ? <Menu ref={menuRef} menus={menus} onPress={handleMenuPress} onHide={props.onHideMenu} />
-      : null
-  )
+  return visible
+    ? <Menu title={selectInfoRef.current.name} menus={menus} onPress={handleMenuPress}
+        onHide={() => { setVisible(false); props.onHideMenu() }} />
+    : null
 })
 

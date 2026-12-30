@@ -1,83 +1,43 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import Songlist, { type SonglistProps, type SonglistType } from './components/Songlist'
-import { clearList, getList, setList, setListInfo } from '@/core/songlist'
-import songlistState from '@/store/songlist/state'
-import { type Source } from '@/store/songlist/state'
+import { useCallback, useEffect, useRef } from 'react'
+import { fetchUnifiedPlaylists, type PlaylistFilters, type UnifiedPage } from '@/core/unifiedSonglist'
+import Songlist, { type SonglistType } from './components/Songlist'
 
+export default ({ moodId, sort, customTag }: PlaylistFilters) => {
+  const list = useRef<SonglistType>(null)
+  const request = useRef<AbortController>()
+  const previous = useRef<UnifiedPage>()
 
-export interface ListType {
-  loadList: (source: Source, sortId: string, tagId: string) => void
-}
-
-export default forwardRef<ListType, {}>((props, ref) => {
-  const listRef = useRef<SonglistType>(null)
-  const isUnmountedRef = useRef(false)
-  useImperativeHandle(ref, () => ({
-    async loadList(source, sortId, tagId) {
-      const listInfo = songlistState.listInfo
-      listRef.current?.setList([])
-      if (listInfo.tagId == tagId && listInfo.sortId == sortId && listInfo.source == source && listInfo.list.length) {
-        requestAnimationFrame(() => {
-          listRef.current?.setList(listInfo.list)
-        })
-      } else {
-        listRef.current?.setStatus('loading')
-        setListInfo(source, tagId, sortId)
-        const page = 1
-        return getList(source, tagId, sortId, page).then((info) => {
-          const result = setList(info, tagId, sortId, page)
-          if (isUnmountedRef.current) return
-          requestAnimationFrame(() => {
-            listRef.current?.setList(result.list)
-            listRef.current?.setStatus(songlistState.listInfo.maxPage <= page ? 'end' : 'idle')
-          })
-        }).catch(() => {
-          if (songlistState.listInfo.list.length && page == 1) clearList()
-          listRef.current?.setStatus('error')
-        })
-      }
-    },
-  }), [])
+  const load = useCallback((refresh = false) => {
+    if (request.current && !refresh) return
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    if (refresh) previous.current = undefined
+    const page = previous.current ? previous.current.page + 1 : 1
+    list.current?.setStatus(refresh ? 'refreshing' : 'loading')
+    void fetchUnifiedPlaylists(moodId, sort, page, customTag, {
+      previous: previous.current,
+      signal: controller.signal,
+    }).then(result => {
+      if (controller.signal.aborted) return
+      request.current = undefined
+      previous.current = result
+      list.current?.setList(result.list)
+      list.current?.setStatus(result.nextSources.length ? 'idle' : 'end')
+    }, () => {
+      if (controller.signal.aborted) return
+      request.current = undefined
+      list.current?.setStatus('error')
+    })
+  }, [moodId, sort, customTag])
 
   useEffect(() => {
-    isUnmountedRef.current = false
+    load()
     return () => {
-      isUnmountedRef.current = true
+      request.current?.abort()
+      request.current = undefined
     }
-  }, [])
+  }, [load])
 
-
-  const handleRefresh: SonglistProps['onRefresh'] = () => {
-    const page = 1
-    listRef.current?.setStatus('refreshing')
-    getList(songlistState.listInfo.source, songlistState.listInfo.tagId, songlistState.listInfo.sortId, page, true).then((info) => {
-      const result = setList(info, songlistState.listInfo.tagId, songlistState.listInfo.sortId, page)
-      if (isUnmountedRef.current) return
-      listRef.current?.setList(result.list)
-      listRef.current?.setStatus(songlistState.listInfo.maxPage <= page ? 'end' : 'idle')
-    }).catch(() => {
-      if (songlistState.listInfo.list.length && page == 1) clearList()
-      listRef.current?.setStatus('error')
-    })
-  }
-  const handleLoadMore: SonglistProps['onLoadMore'] = () => {
-    listRef.current?.setStatus('loading')
-    const page = songlistState.listInfo.list.length ? songlistState.listInfo.page + 1 : 1
-    getList(songlistState.listInfo.source, songlistState.listInfo.tagId, songlistState.listInfo.sortId, page).then((info) => {
-      const result = setList(info, songlistState.listInfo.tagId, songlistState.listInfo.sortId, page)
-      if (isUnmountedRef.current) return
-      listRef.current?.setList(result.list)
-      listRef.current?.setStatus(songlistState.listInfo.maxPage <= page ? 'end' : 'idle')
-    }).catch(() => {
-      if (songlistState.listInfo.list.length && page == 1) clearList()
-      listRef.current?.setStatus('error')
-    })
-  }
-
-  return <Songlist
-    ref={listRef}
-    onRefresh={handleRefresh}
-    onLoadMore={handleLoadMore}
-   />
-})
-
+  return <Songlist ref={list} spotlight onRefresh={() => { load(true) }} onLoadMore={() => { load() }} />
+}

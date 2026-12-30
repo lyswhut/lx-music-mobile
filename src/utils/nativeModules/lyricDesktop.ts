@@ -38,7 +38,7 @@ const getTextSize = (num: number) => num / 10
  * @returns
  */
 export const setSendLyricTextEvent = async(isSend: boolean) => {
-  return LyricModule.setSendLyricTextEvent(isSend)
+  return LyricModule?.setSendLyricTextEvent(isSend)
 }
 
 /**
@@ -75,7 +75,7 @@ export const showDesktopLyricView = async({
   textPositionX: LX.AppSetting['desktopLyric.textPosition.x']
   textPositionY: LX.AppSetting['desktopLyric.textPosition.y']
 }): Promise<void> => {
-  return LyricModule.showDesktopLyric({
+  return LyricModule?.showDesktopLyric({
     isSingleLine,
     isShowToggleAnima,
     isLock,
@@ -97,7 +97,7 @@ export const showDesktopLyricView = async({
  * hide lyric
  */
 export const hideDesktopLyricView = async(): Promise<void> => {
-  return LyricModule.hideDesktopLyric()
+  return LyricModule?.hideDesktopLyric()
 }
 
 
@@ -107,14 +107,14 @@ export const hideDesktopLyricView = async(): Promise<void> => {
  * @returns {Promise} Promise
  */
 export const play = async(time: number): Promise<void> => {
-  return LyricModule.play(time)
+  return LyricModule?.play(time)
 }
 
 /**
  * pause lyric
  */
 export const pause = async(): Promise<void> => {
-  return LyricModule.pause()
+  return LyricModule?.pause()
 }
 
 /**
@@ -124,11 +124,11 @@ export const pause = async(): Promise<void> => {
  * @param romalrc lyric translation
  */
 export const setLyric = async(lyric: string, translation: string, romalrc: string): Promise<void> => {
-  return LyricModule.setLyric(lyric, translation || '', romalrc || '')
+  return LyricModule?.setLyric(lyric, translation || '', romalrc || '')
 }
 
 export const setPlaybackRate = async(rate: number): Promise<void> => {
-  return LyricModule.setPlaybackRate(rate)
+  return LyricModule?.setPlaybackRate(rate)
 }
 
 /**
@@ -136,7 +136,7 @@ export const setPlaybackRate = async(rate: number): Promise<void> => {
  * @param isShowTranslation is show translation
  */
 export const toggleTranslation = async(isShowTranslation: boolean): Promise<void> => {
-  return LyricModule.toggleTranslation(isShowTranslation)
+  return LyricModule?.toggleTranslation(isShowTranslation)
 }
 
 /**
@@ -144,7 +144,7 @@ export const toggleTranslation = async(isShowTranslation: boolean): Promise<void
  * @param isShowRoma is show roma lyric
  */
 export const toggleRoma = async(isShowRoma: boolean): Promise<void> => {
-  return LyricModule.toggleRoma(isShowRoma)
+  return LyricModule?.toggleRoma(isShowRoma)
 }
 
 /**
@@ -152,7 +152,7 @@ export const toggleRoma = async(isShowRoma: boolean): Promise<void> => {
  * @param isLock is lock lyric window
  */
 export const toggleLock = async(isLock: boolean): Promise<void> => {
-  return LyricModule.toggleLock(isLock)
+  return LyricModule?.toggleLock(isLock)
 }
 
 /**
@@ -162,7 +162,7 @@ export const toggleLock = async(isLock: boolean): Promise<void> => {
  * @param shadowColor
  */
 export const setColor = async(unplayColor: string, playedColor: string, shadowColor: string): Promise<void> => {
-  return LyricModule.setColor(unplayColor, playedColor, shadowColor)
+  return LyricModule?.setColor(unplayColor, playedColor, shadowColor)
 }
 
 /**
@@ -170,7 +170,7 @@ export const setColor = async(unplayColor: string, playedColor: string, shadowCo
  * @param alpha text alpha
  */
 export const setAlpha = async(alpha: number): Promise<void> => {
-  return LyricModule.setAlpha(getAlpha(alpha))
+  return LyricModule?.setAlpha(getAlpha(alpha))
 }
 
 /**
@@ -178,27 +178,27 @@ export const setAlpha = async(alpha: number): Promise<void> => {
  * @param size text size
  */
 export const setTextSize = async(size: number): Promise<void> => {
-  return LyricModule.setTextSize(getTextSize(size))
+  return LyricModule?.setTextSize(getTextSize(size))
 }
 
 export const setShowToggleAnima = async(isShowToggleAnima: boolean): Promise<void> => {
-  return LyricModule.setShowToggleAnima(isShowToggleAnima)
+  return LyricModule?.setShowToggleAnima(isShowToggleAnima)
 }
 
 export const setSingleLine = async(isSingleLine: boolean): Promise<void> => {
-  return LyricModule.setSingleLine(isSingleLine)
+  return LyricModule?.setSingleLine(isSingleLine)
 }
 
 export const setPosition = async(x: number, y: number): Promise<void> => {
-  return LyricModule.setPosition(x, y)
+  return LyricModule?.setPosition(x, y)
 }
 
 export const setMaxLineNum = async(maxLineNum: number): Promise<void> => {
-  return LyricModule.setMaxLineNum(maxLineNum)
+  return LyricModule?.setMaxLineNum(maxLineNum)
 }
 
 export const setWidth = async(width: number): Promise<void> => {
-  return LyricModule.setWidth(width)
+  return LyricModule?.setWidth(width)
 }
 
 // export const fixViewPosition = async(): Promise<void> => {
@@ -206,18 +206,19 @@ export const setWidth = async(width: number): Promise<void> => {
 // }
 
 export const setLyricTextPosition = async(textX: LX.AppSetting['desktopLyric.textPosition.x'], textY: LX.AppSetting['desktopLyric.textPosition.y']): Promise<void> => {
-  return LyricModule.setLyricTextPosition(textX.toUpperCase(), textY.toUpperCase())
+  return LyricModule?.setLyricTextPosition(textX.toUpperCase(), textY.toUpperCase())
 }
 
 export const checkOverlayPermission = async(): Promise<void> => {
-  return LyricModule.checkOverlayPermission()
+  return LyricModule?.checkOverlayPermission()
 }
 
 export const openOverlayPermissionActivity = async(): Promise<void> => {
-  return LyricModule.openOverlayPermissionActivity()
+  return LyricModule?.openOverlayPermissionActivity()
 }
 
 export const onPositionChange = (handler: (position: { x: number, y: number }) => void): () => void => {
+  if (!LyricModule) return () => undefined
   // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
   const eventEmitter = new NativeEventEmitter(LyricModule)
   const eventListener = eventEmitter.addListener('set-position', event => {
@@ -230,6 +231,7 @@ export const onPositionChange = (handler: (position: { x: number, y: number }) =
 }
 
 export const onLyricLinePlay = (handler: (lineInfo: { text: string, extendedLyrics: string[] }) => void): () => void => {
+  if (!LyricModule) return () => undefined
   // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
   const eventEmitter = new NativeEventEmitter(LyricModule)
   const eventListener = eventEmitter.addListener('lyric-line-play', event => {

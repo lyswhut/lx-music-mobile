@@ -1,6 +1,10 @@
 import { NativeModules } from 'react-native'
 
-const { CryptoModule } = NativeModules
+const getCryptoModule = () => {
+  const { CryptoModule } = NativeModules
+  if (!CryptoModule) throw new Error('CryptoModule is unavailable on this platform')
+  return CryptoModule
+}
 
 // export const testRsa = (text: string, key: string) => {
 //   // console.log(sourceFilePath, targetFilePath)
@@ -24,7 +28,7 @@ export enum AES_MODE {
 
 export const generateRsaKey = async() => {
   // console.log(sourceFilePath, targetFilePath)
-  const key = await CryptoModule.generateRsaKey() as { publicKey: string, privateKey: string }
+  const key = await getCryptoModule().generateRsaKey() as { publicKey: string, privateKey: string }
   return {
     publicKey: `${KEY_PREFIX.publicKeyStart}\n${key.publicKey}${KEY_PREFIX.publicKeyEnd}`,
     privateKey: `${KEY_PREFIX.privateKeyStart}\n${key.privateKey}${KEY_PREFIX.privateKeyEnd}`,
@@ -33,28 +37,28 @@ export const generateRsaKey = async() => {
 
 export const rsaEncrypt = async(text: string, key: string, padding: RSA_PADDING): Promise<string> => {
   // console.log(sourceFilePath, targetFilePath)
-  return CryptoModule.rsaEncrypt(text, key
+  return getCryptoModule().rsaEncrypt(text, key
     .replace(KEY_PREFIX.publicKeyStart, '')
     .replace(KEY_PREFIX.publicKeyEnd, ''), padding)
 }
 
 export const rsaDecrypt = async(text: string, key: string, padding: RSA_PADDING): Promise<string> => {
   // console.log(sourceFilePath, targetFilePath)
-  return CryptoModule.rsaDecrypt(text, key
+  return getCryptoModule().rsaDecrypt(text, key
     .replace(KEY_PREFIX.privateKeyStart, '')
     .replace(KEY_PREFIX.privateKeyEnd, ''), padding)
 }
 
 export const rsaEncryptSync = (text: string, key: string, padding: RSA_PADDING): string => {
   // console.log(sourceFilePath, targetFilePath)
-  return CryptoModule.rsaEncryptSync(text, key
+  return getCryptoModule().rsaEncryptSync(text, key
     .replace(KEY_PREFIX.publicKeyStart, '')
     .replace(KEY_PREFIX.publicKeyEnd, ''), padding)
 }
 
 export const rsaDecryptSync = (text: string, key: string, padding: RSA_PADDING): string => {
   // console.log(sourceFilePath, targetFilePath)
-  return CryptoModule.rsaDecryptSync(text, key
+  return getCryptoModule().rsaDecryptSync(text, key
     .replace(KEY_PREFIX.privateKeyStart, '')
     .replace(KEY_PREFIX.privateKeyEnd, ''), padding)
 }
@@ -62,29 +66,22 @@ export const rsaDecryptSync = (text: string, key: string, padding: RSA_PADDING):
 
 export const aesEncrypt = async(text: string, key: string, vi: string, mode: AES_MODE): Promise<string> => {
   // console.log(sourceFilePath, targetFilePath)
-  return CryptoModule.aesEncrypt(text, key, vi, mode)
+  return getCryptoModule().aesEncrypt(text, key, vi, mode)
 }
 
 export const aesDecrypt = async(text: string, key: string, vi: string, mode: AES_MODE): Promise<string> => {
   // console.log(sourceFilePath, targetFilePath)
-  return CryptoModule.aesDecrypt(text, key, vi, mode)
+  return getCryptoModule().aesDecrypt(text, key, vi, mode)
 }
 
 export const aesEncryptSync = (text: string, key: string, vi: string, mode: AES_MODE): string => {
   // console.log(sourceFilePath, targetFilePath)
-  return CryptoModule.aesEncryptSync(text, key, vi, mode)
+  return getCryptoModule().aesEncryptSync(text, key, vi, mode)
 }
 
 export const aesDecryptSync = (text: string, key: string, vi: string, mode: AES_MODE): string => {
   // console.log(sourceFilePath, targetFilePath)
-  return CryptoModule.aesDecryptSync(text, key, vi, mode)
+  return getCryptoModule().aesDecryptSync(text, key, vi, mode)
 }
 
-export const hashSHA1 = async(text: any) => {
-  try {
-    return await CryptoModule.sha1(text)
-  } catch (error) {
-    console.error('生成SHA1出现问题:', error)
-    throw error
-  }
-}
+export const hashSHA1 = async(text: any) => getCryptoModule().sha1(text)

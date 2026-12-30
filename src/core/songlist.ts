@@ -1,5 +1,6 @@
 import songlistState, { type TagInfo, type ListDetailInfo, type ListInfo } from '@/store/songlist/state'
 import songlistActions from '@/store/songlist/action'
+import { tagCollection } from './music/attributes'
 import { deduplicationList, toNewMusicInfo } from '@/utils'
 import musicSdk from '@/utils/musicSdk'
 
@@ -108,7 +109,7 @@ const getListDetailLimit = async(source: LX.OnlineSource, id: string, page: numb
 
   return musicSdk[source]?.songList.getListDetail(id, sourcePage + 1).then((result: ListDetailInfo) => {
     if (listCache !== cache.get(listKey)) return
-    result.list = deduplicationList(result.list.map(m => toNewMusicInfo(m)) as LX.Music.MusicInfoOnline[])
+    result.list = tagCollection(deduplicationList(result.list.map(toNewMusicInfo)) as LX.Music.MusicInfoOnline[], result.info.name ?? '')
     let p = page
     const tempList = listCache.get(tempListKey) as ListDetailInfo['list']
     if (tempList) {

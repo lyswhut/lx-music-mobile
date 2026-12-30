@@ -1,69 +1,51 @@
-import { useState, useRef, useEffect } from 'react'
-import { View } from 'react-native'
-import Input, { type InputType } from '@/components/common/Input'
-import { confirmDialog, createStyle } from '@/utils/tools'
+import { useState } from 'react'
+import { ScrollView, StyleSheet, View } from 'react-native'
+import Input from '@/components/common/Input'
+import SpringPressable from '@/components/common/SpringPressable'
+import Text from '@/components/common/Text'
 import { useI18n } from '@/lang'
-import { createUserList } from '@/core/list'
-import listState from '@/store/list/state'
+import { useGlassColors } from '@/components/common/Glass'
 
-export default ({ isEdit, onHide }: {
-  isEdit: boolean
-  onHide: () => void
-}) => {
-  const [text, setText] = useState('')
-  const inputRef = useRef<InputType>(null)
-  const t = useI18n()
-
-  useEffect(() => {
-    if (isEdit) {
-      setText('')
-      requestAnimationFrame(() => {
-        inputRef.current?.focus()
-      })
-    }
-  }, [isEdit])
-
-  const handleSubmitEditing = async() => {
-    onHide()
-    const name = text.trim()
-    if (!name.length || (listState.userList.some(l => l.name == name) && !(await confirmDialog({
-      message: global.i18n.t('list_duplicate_tip'),
-    })))) return
-    void createUserList(listState.userList.length, [{ id: `userlist_${Date.now()}`, name, locationUpdateTime: null }])
-  }
-
-  return isEdit
-    ? (
-      <View style={styles.imputContainer}>
-        <Input
-          placeholder={t('list_create_input_placeholder')}
-          value={text}
-          onChangeText={setText}
-          ref={inputRef}
-          onBlur={handleSubmitEditing}
-          onSubmitEditing={handleSubmitEditing}
-          style={styles.input}
-        />
-      </View>
-      )
-    : null
+interface Props {
+  saving: boolean
+  isMove: boolean
+  onSubmit: (name: string) => void
+  onCancel: () => void
 }
 
-const styles = createStyle({
-  imputContainer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: '100%',
-    height: '100%',
-    paddingBottom: 10,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    borderRadius: 4,
-    textAlign: 'center',
-    height: '100%',
-  },
+export default ({ saving, isMove, onSubmit, onCancel }: Props) => {
+  const [text, setText] = useState('')
+  const t = useI18n()
+  const { theme, accent } = useGlassColors()
+  const name = text.trim()
+  const disabled = saving || !name
+  const submit = () => { if (!disabled) onSubmit(name) }
+  return (
+    <ScrollView style={styles.form} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Input autoFocus maxLength={100} size={16} value={text} editable={!saving}
+        placeholder={t('list_create_input_placeholder')} accessibilityLabel={t('list_create_input_placeholder')}
+        placeholderTextColor={theme['c-650']} onChangeText={setText} returnKeyType="done" onSubmitEditing={submit}
+        style={[styles.field, { backgroundColor: theme.isDark ? '#ffffff14' : '#ffffffdc' }]} />
+      <View style={styles.actions}>
+        <SpringPressable accessibilityRole="button" disabled={saving} contentStyle={styles.action} onPress={onCancel}>
+          <Text size={15}>{t('cancel')}</Text>
+        </SpringPressable>
+        <SpringPressable accessibilityRole="button" disabled={disabled} accessibilityState={{ disabled }}
+          contentStyle={[styles.action, { backgroundColor: disabled ? theme['c-150'] : accent }]} onPress={submit}>
+          <Text size={15} style={styles.label} color={disabled ? theme['c-650'] : theme.isDark ? '#171719' : '#fff'}>
+            {t(isMove ? 'list_sheet_create_move' : 'list_sheet_create_add')}
+          </Text>
+        </SpringPressable>
+      </View>
+    </ScrollView>
+  )
+}
+
+const styles = StyleSheet.create({
+  form: { flexGrow: 0, flexShrink: 1 },
+  content: { padding: 18, gap: 16 },
+  field: { height: 48, borderRadius: 14, paddingHorizontal: 14 },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
+  action: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
+  label: { fontWeight: '600' },
 })

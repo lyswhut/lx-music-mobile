@@ -1,96 +1,68 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import OnlineList, { type OnlineListType, type OnlineListProps } from '@/components/OnlineList'
-import { clearListDetail, getListDetail, setListDetail, setListDetailInfo } from '@/core/leaderboard'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
+import OnlineList, { type OnlineListProps, type OnlineListType } from '@/components/OnlineList'
+import { getListDetail, setListDetail, setListDetailInfo } from '@/core/leaderboard'
 import boardState from '@/store/leaderboard/state'
 import { handlePlay } from './listAction'
-
-// export type MusicListProps = Pick<OnlineListProps,
-// 'onLoadMore'
-// | 'onPlayList'
-// | 'onRefresh'
-// >
 
 export interface MusicListType {
   loadList: (source: LX.OnlineSource, listId: string) => void
 }
 
-export default forwardRef<MusicListType, {}>((props, ref) => {
+interface Props {
+  header?: OnlineListProps['ListHeaderComponent']
+  onTopTrack?: (id: string, track: LX.Music.MusicInfoOnline) => void
+}
+
+export default forwardRef<MusicListType, Props>(({ header, onTopTrack }, ref) => {
   const listRef = useRef<OnlineListType>(null)
-  const isUnmountedRef = useRef(false)
+  const request = useRef(0)
+  useEffect(() => () => { request.current++ }, [])
+
+  const load = useCallback((page: number, refresh = false) => {
+    const { id } = boardState.listDetailInfo
+    const token = ++request.current
+    listRef.current?.setStatus(refresh ? 'refreshing' : 'loading')
+    void getListDetail(id, page, refresh).then(detail => {
+      // Both chart tabs share the active list. A previous response cannot own it.
+      if (token != request.current) return
+      const result = setListDetail(detail, id, page)
+      if (page == 1 && result.list.length) onTopTrack?.(id, result.list[0])
+      listRef.current?.setList(result.list, page > 1)
+      listRef.current?.setStatus(result.maxPage <= page ? 'end' : 'idle')
+    }, () => {
+      if (token == request.current) listRef.current?.setStatus('error')
+    })
+  }, [onTopTrack])
+
   useImperativeHandle(ref, () => ({
-    async loadList(source, id) {
-      const listDetailInfo = boardState.listDetailInfo
-      listRef.current?.setList([])
-      if (listDetailInfo.id == id && listDetailInfo.source == source && listDetailInfo.list.length) {
-        requestAnimationFrame(() => {
-          listRef.current?.setList(listDetailInfo.list)
-        })
-      } else {
-        listRef.current?.setStatus('loading')
-        const page = 1
-        setListDetailInfo(id)
-        return getListDetail(id, page).then((listDetail) => {
-          const result = setListDetail(listDetail, id, page)
-          if (isUnmountedRef.current) return
-          requestAnimationFrame(() => {
-            listRef.current?.setList(result.list)
-            listRef.current?.setStatus(boardState.listDetailInfo.maxPage <= page ? 'end' : 'idle')
-          })
-        }).catch(() => {
-          if (boardState.listDetailInfo.list.length && page == 1) clearListDetail()
-          listRef.current?.setStatus('error')
-        })
+    loadList(source, id) {
+      const current = boardState.listDetailInfo
+      if (current.id == id && current.source == source && current.list.length) {
+        onTopTrack?.(id, current.list[0])
+        listRef.current?.setList(current.list)
+        listRef.current?.setStatus(current.page >= current.maxPage ? 'end' : 'idle')
+        return
       }
+      listRef.current?.setList([])
+      setListDetailInfo(id)
+      load(1)
     },
-  }), [])
-
-  useEffect(() => {
-    isUnmountedRef.current = false
-    return () => {
-      isUnmountedRef.current = true
-    }
-  }, [])
-
-
-  const handlePlayList: OnlineListProps['onPlayList'] = (index) => {
-    const listDetailInfo = boardState.listDetailInfo
-    // console.log(boardState.listDetailInfo)
-    void handlePlay(listDetailInfo.id, listDetailInfo.list, index)
-  }
-  const handleRefresh: OnlineListProps['onRefresh'] = () => {
-    const page = 1
-    listRef.current?.setStatus('refreshing')
-    getListDetail(boardState.listDetailInfo.id, page, true).then((listDetail) => {
-      const result = setListDetail(listDetail, boardState.listDetailInfo.id, page)
-      if (isUnmountedRef.current) return
-      listRef.current?.setList(result.list)
-      listRef.current?.setStatus(boardState.listDetailInfo.maxPage <= page ? 'end' : 'idle')
-    }).catch(() => {
-      if (boardState.listDetailInfo.list.length && page == 1) clearListDetail()
-      listRef.current?.setStatus('error')
-    })
-  }
-  const handleLoadMore: OnlineListProps['onLoadMore'] = () => {
-    listRef.current?.setStatus('loading')
-    const page = boardState.listDetailInfo.list.length ? boardState.listDetailInfo.page + 1 : 1
-    getListDetail(boardState.listDetailInfo.id, page).then((listDetail) => {
-      const result = setListDetail(listDetail, boardState.listDetailInfo.id, page)
-      if (isUnmountedRef.current) return
-      listRef.current?.setList(result.list, true)
-      listRef.current?.setStatus(boardState.listDetailInfo.maxPage <= page ? 'end' : 'idle')
-    }).catch(() => {
-      if (boardState.listDetailInfo.list.length && page == 1) clearListDetail()
-      listRef.current?.setStatus('error')
-    })
-  }
+  }), [load, onTopTrack])
 
   return <OnlineList
     ref={listRef}
-    onPlayList={handlePlayList}
-    onRefresh={handleRefresh}
-    onLoadMore={handleLoadMore}
+    onPlayList={index => {
+      const { id, list } = boardState.listDetailInfo
+      void handlePlay(id, list, index)
+    }}
+    onRefresh={() => { load(1, true) }}
+    onLoadMore={() => {
+      const { list, page } = boardState.listDetailInfo
+      load(list.length ? page + 1 : 1)
+    }}
     checkHomePagerIdle
-    rowType='medium'
-   />
+    variant="chart"
+    ListHeaderComponent={header}
+    rowType="medium"
+  />
 })
-

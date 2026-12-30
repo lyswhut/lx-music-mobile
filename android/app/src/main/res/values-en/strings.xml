@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">YunTone</string>
+    <string name="widget_prev">Previous track</string>
+    <string name="widget_next">Next track</string>
+    <string name="widget_play">Play</string>
+    <string name="widget_pause">Pause</string>
+    <string name="widget_favorite">Add to favorites</string>
+    <string name="widget_unfavorite">Remove from favorites</string>
+</resources>

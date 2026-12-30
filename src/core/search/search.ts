@@ -4,17 +4,8 @@ import { getSearchHistory as getSearchHistoryFromStore, saveSearchHistory } from
 import settingState from '@/store/setting/state'
 
 
-export const setSearchType: typeof searchActions['setSearchType'] = (type) => {
-  searchActions.setSearchType(type)
-}
 export const setSearchText: typeof searchActions['setSearchText'] = (text) => {
   searchActions.setSearchText(text)
-}
-export const setTipListInfo: typeof searchActions['setTipListInfo'] = (text, source) => {
-  searchActions.setTipListInfo(text, source)
-}
-export const setTipList: typeof searchActions['setTipList'] = (list) => {
-  searchActions.setTipList(list)
 }
 
 export const getSearchHistory = async() => {

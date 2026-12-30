@@ -2,8 +2,6 @@ import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
 
 import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
 
-import { toast } from '@/utils/tools'
-
 import { useI18n } from '@/lang'
 import { checkDesktopLyricOverlayPermission, hideDesktopLyric, openDesktopLyricOverlayPermissionActivity, showDesktopLyric } from '@/core/desktopLyric'
 import { updateSetting } from '@/core/common'
@@ -50,7 +48,6 @@ export default forwardRef<DesktopLyricEnableType, {}>((props, ref) => {
 
   const handleTipsCancel = () => {
     updateSetting({ 'desktopLyric.enable': false })
-    toast(t('disagree_tip'), 'long')
   }
   const handleTipsConfirm = () => {
     confirmAlertRef.current?.setVisible(false)

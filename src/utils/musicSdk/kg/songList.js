@@ -729,6 +729,7 @@ export default {
 
   async getListDetail(id, page) { // 获取歌曲列表内的音乐
     id = id.toString()
+    if (id.startsWith('collection_')) return this.getUserListDetail2(id)
     if (id.includes('special/single/')) {
       id = id.replace(this.regExps.listDetailLink, '$1')
     } else if (/https?:/.test(id)) {
@@ -911,7 +912,7 @@ export default {
         songmid: item.audio_info.audio_id,
         source: 'kg',
         interval: formatPlayTime(parseInt(item.audio_info.timelength) / 1000),
-        img: null,
+        img: item.album_info.sizable_cover ? item.album_info.sizable_cover.replace('{size}', '480').replace(/^http:/, 'https:') : null,
         lrc: null,
         hash: item.audio_info.hash,
         otherSource: null,

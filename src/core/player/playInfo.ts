@@ -4,6 +4,7 @@ import playerState from '@/store/player/state'
 import { getListMusicSync } from '@/utils/listManage'
 import { setProgress } from '@/core/player/progress'
 import { LIST_IDS } from '@/config/constant'
+import { getQueueTracks, getSong } from './queue'
 
 
 export const setMusicInfo = (musicInfo: Partial<LX.Player.MusicInfo>) => {
@@ -40,7 +41,7 @@ export const getPlayIndex = (listId: string | null, musicInfo: LX.Download.ListI
   playerPlayIndex: number
 } => {
   const { playInfo } = playerState
-  const playerList = getListMusicSync(playInfo.playerListId)
+  const playerList = getQueueTracks(playInfo.playerListId)
 
   // if (listIndex < 0) throw new Error('music info not found')
   // playInfo.playIndex = listIndex
@@ -64,6 +65,10 @@ export const getPlayIndex = (listId: string | null, musicInfo: LX.Download.ListI
     }
   }
 
+  if (playerState.queueTracks && musicInfo) {
+    const id = getSong(musicInfo).id
+    playerPlayIndex = playerList.findIndex(song => song.id == id)
+  }
   return {
     playIndex,
     playerPlayIndex,
@@ -138,5 +143,5 @@ export const setPlayMusicInfo = (listId: string | null, musicInfo: LX.Download.L
 
 export const getList = (listId: string | null): LX.Music.MusicInfo[] | LX.Download.ListItem[] => {
   // return listId == LIST_ID_DOWNLOAD ? downloadList : getListMusicSync(listId)
-  return listId == LIST_IDS.DOWNLOAD ? [] : getListMusicSync(listId)
+  return listId == LIST_IDS.DOWNLOAD ? [] : getQueueTracks(listId)
 }

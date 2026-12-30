@@ -1,11 +1,12 @@
 import { useRef, useImperativeHandle, forwardRef, useState, useEffect } from 'react'
 import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
+import Button from '@/components/common/Button'
 import Text from '@/components/common/Text'
 import { View } from 'react-native'
 import Input, { type InputType } from '@/components/common/Input'
 import { createStyle, toast } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
-import { cancelTimeoutExit, getTimeoutExitTime, onTimeUpdate, startTimeoutExit, stopTimeoutExit, useTimeoutExitTimeInfo } from '@/core/player/timeoutExit'
+import { cancelTimeoutExit, getTimeoutExitTime, isStoppingAfterCurrentTrack, onTimeUpdate, startStopAfterCurrentTrack, startTimeoutExit, stopTimeoutExit, useTimeoutExitTimeInfo } from '@/core/player/timeoutExit'
 import { useI18n } from '@/lang'
 import CheckBox from './common/CheckBox'
 import { useSettingValue } from '@/store/setting/hook'
@@ -13,6 +14,7 @@ import { updateSetting } from '@/core/common'
 import settingState from '@/store/setting/state'
 
 const MAX_MIN = 1440
+const PRESET_MINUTES = [15, 30, 45, 60]
 const rxp = /([1-9]\d*)/
 const formatTime = (time: number) => {
   // let d = parseInt(time / 86400)
@@ -29,6 +31,7 @@ const Status = () => {
   const theme = useTheme()
   const t = useI18n()
   const exitTimeInfo = useTimeoutExitTimeInfo()
+  if (isStoppingAfterCurrentTrack()) return <Text style={styles.tip}>{t('sleep_after_current_tip')}</Text>
   return (
     <View style={styles.tip}>
       {
@@ -96,46 +99,22 @@ const Setting = () => {
 }
 
 export const useTimeInfo = () => {
-  const [exitTimeInfo, setExitTimeInfo] = useState({
-    cancelText: '',
-    confirmText: '',
-    isPlayedStop: false,
-    active: false,
-  })
+  const [mode, setMode] = useState<'off' | 'timer' | 'current' | 'waiting'>('off')
   const t = useI18n()
 
-  useEffect(() => {
-    let active: boolean | null = null
-    const remove = onTimeUpdate((time, isPlayedStop) => {
-      if (time < 0) {
-        if (active) {
-          setExitTimeInfo({
-            cancelText: isPlayedStop ? t('timeout_exit_btn_wait_cancel') : '',
-            confirmText: '',
-            isPlayedStop,
-            active: false,
-          })
-          active = false
-        }
-      } else {
-        if (active !== true) {
-          setExitTimeInfo({
-            cancelText: t('timeout_exit_btn_cancel'),
-            confirmText: t('timeout_exit_btn_update'),
-            isPlayedStop,
-            active: true,
-          })
-          active = true
-        }
-      }
-    })
+  useEffect(() => onTimeUpdate((time, isPlayedStop) => {
+    if (time >= 0) setMode('timer')
+    else if (isStoppingAfterCurrentTrack()) setMode('current')
+    else setMode(isPlayedStop ? 'waiting' : 'off')
+  }), [])
 
-    return () => {
-      remove()
-    }
-  }, [t])
-
-  return exitTimeInfo
+  const active = mode == 'timer' || mode == 'current'
+  return {
+    cancelText: active ? t('timeout_exit_btn_cancel') : mode == 'waiting' ? t('timeout_exit_btn_wait_cancel') : '',
+    confirmText: active ? t('timeout_exit_btn_update') : '',
+    isPlayedStop: mode == 'current' || mode == 'waiting',
+    active,
+  }
 }
 
 export interface TimeoutExitEditModalType {
@@ -150,6 +129,7 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
   const timeInputRef = useRef<TimeInputType>(null)
   const [visible, setVisible] = useState(false)
   const t = useI18n()
+  const theme = useTheme()
 
   const handleShow = () => {
     alertRef.current?.setVisible(true)
@@ -181,6 +161,17 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
     stopTimeoutExit()
     toast(t('timeout_exit_tip_cancel'))
   }
+  const startTimer = (minutes: number) => {
+    startTimeoutExit(minutes * 60)
+    toast(t('timeout_exit_tip_on', { time: formatTime(getTimeoutExitTime()) }))
+    updateSetting({ 'player.timeoutExit': String(minutes) })
+    alertRef.current?.setVisible(false)
+  }
+  const handleAfterCurrent = () => {
+    startStopAfterCurrentTrack()
+    toast(t('sleep_after_current_tip'))
+    alertRef.current?.setVisible(false)
+  }
   const handleConfirm = () => {
     let timeStr = timeInputRef.current?.getText() ?? ''
     if (rxp.test(timeStr)) {
@@ -196,12 +187,7 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
       timeStr = ''
     }
     if (!timeStr) return
-    const time = parseInt(timeStr)
-    cancelTimeoutExit()
-    startTimeoutExit(time * 60)
-    toast(t('timeout_exit_tip_on', { time: formatTime(getTimeoutExitTime()) }))
-    updateSetting({ 'player.timeoutExit': String(time) })
-    alertRef.current?.setVisible(false)
+    startTimer(parseInt(timeStr))
   }
 
   return (
@@ -215,6 +201,18 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
         >
           <View style={styles.alertContent}>
             <Status />
+            <View style={styles.presets}>
+              {PRESET_MINUTES.map(min => (
+                <Button key={min} accessibilityRole="button" onPress={() => { startTimer(min) }}
+                  style={[styles.chip, { backgroundColor: theme['c-button-background'] }]}>
+                  <Text size={14} color={theme['c-button-font']}>{t('sleep_preset_min', { min })}</Text>
+                </Button>
+              ))}
+            </View>
+            <Button accessibilityRole="button" onPress={handleAfterCurrent}
+              style={[styles.chip, { backgroundColor: theme['c-primary-input-background'] }]}>
+              <Text color={theme['c-primary-font-active']}>{t('sleep_after_current')}</Text>
+            </Button>
             <View style={styles.inputContent}>
               <TimeInput ref={timeInputRef} />
               <Text style={styles.inputLabel}>{t('timeout_exit_min')}</Text>
@@ -233,6 +231,22 @@ const styles = createStyle({
   },
   tip: {
     marginBottom: 8,
+  },
+  presets: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 8,
+  },
+  chip: {
+    flexGrow: 1,
+    minHeight: 44,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    overflow: 'hidden',
   },
   checkbox: {
     marginTop: 5,

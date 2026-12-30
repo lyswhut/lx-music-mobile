@@ -25,6 +25,6 @@ const styles = createStyle({
   title: {
     marginLeft: -10,
     marginBottom: 10,
-    // lineHeight: 16,
+    fontWeight: '600',
   },
 })

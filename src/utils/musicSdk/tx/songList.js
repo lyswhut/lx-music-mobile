@@ -1,5 +1,6 @@
 import { httpFetch } from '../../request'
-import { decodeName, formatPlayTime, sizeFormate, dateFormat, formatPlayCount } from '../../index'
+import { decodeName, formatPlayTime, dateFormat, formatPlayCount } from '../../index'
+import { getFileQualities } from './utils/quality'
 import { formatSingerName } from '../utils'
 
 export default {
@@ -335,37 +336,7 @@ export default {
   filterListDetail(rawList) {
     // console.log(rawList)
     return rawList.map(item => {
-      let types = []
-      let _types = {}
-      if (item.file.size_128mp3 !== 0) {
-        let size = sizeFormate(item.file.size_128mp3)
-        types.push({ type: '128k', size })
-        _types['128k'] = {
-          size,
-        }
-      }
-      if (item.file.size_320mp3 !== 0) {
-        let size = sizeFormate(item.file.size_320mp3)
-        types.push({ type: '320k', size })
-        _types['320k'] = {
-          size,
-        }
-      }
-      if (item.file.size_flac !== 0) {
-        let size = sizeFormate(item.file.size_flac)
-        types.push({ type: 'flac', size })
-        _types.flac = {
-          size,
-        }
-      }
-      if (item.file.size_hires !== 0) {
-        let size = sizeFormate(item.file.size_hires)
-        types.push({ type: 'flac24bit', size })
-        _types.flac24bit = {
-          size,
-        }
-      }
-      // types.reverse()
+      const { types, _types } = getFileQualities(item.file)
       return {
         singer: formatSingerName(item.singer, 'name'),
         name: item.title,
@@ -376,6 +347,8 @@ export default {
         songId: item.id,
         albumMid: item.album.mid,
         strMediaMid: item.file.media_mid,
+        composer: item.composer,
+        genre: item.genre,
         songmid: item.mid,
         img: (item.album.name === '' || item.album.name === '空')
           ? item.singer?.length ? `https://y.gtimg.cn/music/photo_new/T001R500x500M000${item.singer[0].mid}.jpg` : ''

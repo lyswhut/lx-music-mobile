@@ -66,7 +66,7 @@ public class LyricView extends Activity implements View.OnTouchListener {
 
   private int maxLineNum = 5;
   // private float lineHeight = 1;
-  private String currentLyric = "LX Music ^-^";
+  private String currentLyric;
   private ArrayList<String> currentExtendedLyrics = new ArrayList<>();
 
   private int mLastRotation;
@@ -77,16 +77,17 @@ public class LyricView extends Activity implements View.OnTouchListener {
 
   LyricView(ReactApplicationContext reactContext, LyricEvent lyricEvent) {
     this.reactContext = reactContext;
+    currentLyric = reactContext.getString(R.string.app_name);
     this.lyricEvent = lyricEvent;
     fixViewPositionHandler = new Handler();
   }
 
   private void listenOrientationEvent() {
     if (orientationEventListener == null) {
+      Display display = windowManager.getDefaultDisplay();
       orientationEventListener = new OrientationEventListener(reactContext, SensorManager.SENSOR_DELAY_NORMAL) {
         @Override
         public void onOrientationChanged(int orientation) {
-          Display display = windowManager.getDefaultDisplay();
           int rotation = display.getRotation();
           if(rotation != mLastRotation){
             //rotation changed
@@ -107,7 +108,7 @@ public class LyricView extends Activity implements View.OnTouchListener {
   private void removeOrientationEvent() {
     if (orientationEventListener == null) return;
     orientationEventListener.disable();
-    // orientationEventListener = null;
+    fixViewPositionHandler.removeCallbacks(fixViewPositionRunnable);
   }
 
   private int getLayoutParamsFlags() {
@@ -162,12 +163,12 @@ public class LyricView extends Activity implements View.OnTouchListener {
   }
 
   private void updateViewPosition() {
-    if (!updateWH()) return;
+    if (textView == null || !updateWH()) return;
 
     int width = (int)(maxWidth * widthPercentage);
     if (layoutParams.width != width) {
       layoutParams.width = width;
-      if (textView != null) textView.setWidth(width);
+      textView.setWidth(width);
     }
 
     fixViewPosition();
@@ -593,10 +594,9 @@ public class LyricView extends Activity implements View.OnTouchListener {
   }
 
   public void destroyView() {
-    if (textView == null || windowManager == null) return;
-    windowManager.removeView(textView);
-    textView = null;
     removeOrientationEvent();
+    if (textView != null && textView.getParent() != null) windowManager.removeView(textView);
+    textView = null;
   }
 
   public void destroy() {

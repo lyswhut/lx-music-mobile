@@ -1,6 +1,6 @@
 import state, { type InitState, type Source } from './state'
-import { sortInsert, similar, arrPush } from '@/utils/common'
-import { deduplicationList, toNewMusicInfo } from '@/utils'
+import { deduplicationList } from '@/utils'
+import { interleave } from '../state'
 
 
 export interface SearchResult {
@@ -12,22 +12,15 @@ export interface SearchResult {
 }
 
 
-/**
- * 按搜索关键词重新排序列表
- * @param list 歌曲列表
- * @param keyword 搜索关键词
- * @returns 排序后的列表
- */
-const handleSortList = (list: LX.Music.MusicInfoOnline[], keyword: string) => {
-  let arr: any[] = []
-  for (const item of list) {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-    sortInsert(arr, {
-      num: similar(keyword, `${item.name} ${item.singer}`),
-      data: item,
-    })
+export const mergeResults = (results: SearchResult[], keyword: string) => {
+  const list = interleave(results.map(result => result.list))
+  const query = keyword.trim().toLowerCase()
+  const score = (song: LX.Music.MusicInfoOnline) => {
+    if (song.name.toLowerCase() == query) return 0
+    if (song.singer.toLowerCase() == query) return 1
+    return 2
   }
-  return arr.map(item => item.data).reverse()
+  return list.sort((a, b) => score(a) - score(b))
 }
 
 
@@ -35,16 +28,15 @@ const setLists = (results: SearchResult[], page: number, text: string): LX.Music
   let pages = []
   let totals = []
   let limit = 0
-  let list = [] as LX.Music.MusicInfoOnline[]
+  if (page == 1) state.maxPages = {}
   for (const source of results) {
     state.maxPages[source.source] = source.allPage
     limit = Math.max(source.limit, limit)
     if (source.allPage < page) continue
-    arrPush(list, source.list)
     pages.push(source.allPage)
     totals.push(source.total)
   }
-  list = handleSortList(list.map(s => toNewMusicInfo(s) as LX.Music.MusicInfoOnline), text)
+  const list = mergeResults(results, text)
   let listInfo = state.listInfos.all
   listInfo.maxPage = Math.max(0, ...pages)
   const total = Math.max(0, ...totals)
@@ -61,8 +53,7 @@ const setLists = (results: SearchResult[], page: number, text: string): LX.Music
 const setList = (datas: SearchResult, page: number, text: string): LX.Music.MusicInfoOnline[] => {
   // console.log(datas.source, datas.list)
   let listInfo = state.listInfos[datas.source]!
-  const list = datas.list.map(s => toNewMusicInfo(s) as LX.Music.MusicInfoOnline)
-  listInfo.list = deduplicationList(page == 1 ? list : [...listInfo.list, ...list])
+  listInfo.list = deduplicationList(page == 1 ? datas.list : [...listInfo.list, ...datas.list])
   if (page == 1 || (datas.total && datas.list.length)) listInfo.total = datas.total
   else listInfo.total = datas.limit * page
   listInfo.maxPage = datas.allPage

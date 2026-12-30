@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_background">#FFF9FB</color>
+    <color name="splash_rose">#FF8B53</color>
+    <color name="splash_coral">#F44D7D</color>
+    <color name="splash_peach">#A846B8</color>
+    <color name="splash_ripple">#F25081</color>
+
+    <style name="AppTheme" parent="AppThemeBase">
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_ring_animated</item>
+        <item name="android:windowSplashScreenAnimationDuration">680</item>
+    </style>
+</resources>

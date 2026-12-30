@@ -1,71 +1,43 @@
-import { View } from 'react-native'
-
-import Button from '@/components/common/Button'
-import { type TagInfoItem } from '@/store/songlist/state'
-import { useTheme } from '@/store/theme/hook'
-import { createStyle } from '@/utils/tools'
+import { StyleSheet, View } from 'react-native'
+import { useGlassColors } from '@/components/common/Glass'
+import SpringPressable from '@/components/common/SpringPressable'
 import Text from '@/components/common/Text'
+import { TYPOGRAPHY } from '@/theme/typography'
+import { type Tag } from './List'
 
 export interface TagGroupProps {
   name: string
-  list: TagInfoItem[]
-  onTagChange: (name: string, id: string) => void
-  activeId: string
+  tags: Tag[]
+  activeTag?: string
+  onTagChange: (tag: string) => void
 }
 
-export default ({ name, list, onTagChange, activeId }: TagGroupProps) => {
-  const theme = useTheme()
+export const tagLabel = (tag: Tag) => tag[{ zh_cn: 0, zh_tw: 1, en_us: 2 }[global.i18n.locale]]
+
+export default ({ name, tags, activeTag, onTagChange }: TagGroupProps) => {
+  const { theme, surface } = useGlassColors()
   return (
     <View>
-      {
-        name
-          ? <Text style={styles.tagTypeTitle} color={theme['c-font-label']}>{name}</Text>
-          : null
-      }
-      <View style={styles.tagTypeList}>
-        {list.map(item => (
-          activeId == item.id
-            ? (
-                <View style={{ ...styles.tagButton, backgroundColor: theme['c-button-background'] }} key={item.id}>
-                  <Text style={styles.tagButtonText} color={theme['c-primary-font-active']}>{item.name}</Text>
-                </View>
-              )
-            : (
-                <Button
-                  style={{ ...styles.tagButton, backgroundColor: theme['c-button-background'] }}
-                  key={item.id}
-                  onPress={() => { onTagChange(item.name, item.id) }}
-                >
-                  <Text style={styles.tagButtonText} color={theme['c-font']} >{item.name}</Text>
-                </Button>
-              )
-
-        ))}
+      <Text accessibilityRole="header" style={styles.title}>{name}</Text>
+      <View style={styles.tags}>
+        {tags.map(tag => {
+          const selected = activeTag == tag[0]
+          return (
+            <SpringPressable key={tag[0]} accessibilityRole="button" accessibilityState={{ selected }}
+              hitSlop={3} onPress={() => { onTagChange(tag[0]) }}
+              contentStyle={[styles.tag, { backgroundColor: selected ? theme['c-primary-alpha-800'] : surface }]}>
+              <Text size={14} color={selected ? theme['c-primary-dark-400'] : theme['c-850']}
+                style={{ fontWeight: selected ? '700' : '500' }}>{tagLabel(tag)}</Text>
+            </SpringPressable>
+          )
+        })}
       </View>
     </View>
   )
 }
 
-const styles = createStyle({
-  tagTypeTitle: {
-    marginTop: 15,
-    marginBottom: 10,
-  },
-  tagTypeList: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  tagButton: {
-    // marginRight: 10,
-    borderRadius: 4,
-    marginRight: 10,
-    marginBottom: 10,
-  },
-  tagButtonText: {
-    fontSize: 13,
-    paddingLeft: 12,
-    paddingRight: 12,
-    paddingTop: 8,
-    paddingBottom: 8,
-  },
+const styles = StyleSheet.create({
+  title: { ...TYPOGRAPHY.headline, marginBottom: 10 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tag: { paddingHorizontal: 15, minHeight: 38, borderRadius: 19, justifyContent: 'center' },
 })

@@ -1,7 +1,8 @@
 import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import { useI18n } from '@/lang'
-import Menu, { type Menus, type MenuType, type Position } from '@/components/common/Menu'
+import Menu, { SongHeading, type Menus } from '@/components/common/Menu'
 import { hasDislike } from '@/core/dislikeList'
+import { downloadLabel, downloadSong } from '@/core/music/offline'
 import { existsFile } from '@/utils/fs'
 import { hasMusicUrlByMusic } from '@/utils/data'
 
@@ -13,10 +14,14 @@ export interface SelectInfo {
   single: boolean
 }
 const initSelectInfo = {}
+// Use the same rotating arrows as the online track menu.
+const radioAction = 'sync'
 
 export interface ListMenuProps {
+  onSelect: (selectInfo: SelectInfo) => void
   onPlay: (selectInfo: SelectInfo) => void
   onPlayLater: (selectInfo: SelectInfo) => void
+  onTrackRadio: (selectInfo: SelectInfo) => void
   onAdd: (selectInfo: SelectInfo) => void
   onMove: (selectInfo: SelectInfo) => void
   onEditMetadata: (selectInfo: SelectInfo) => void
@@ -29,11 +34,7 @@ export interface ListMenuProps {
   onRemove: (selectInfo: SelectInfo) => void
 }
 export interface ListMenuType {
-  show: (selectInfo: SelectInfo, position: Position) => void
-}
-
-export type {
-  Position,
+  show: (selectInfo: SelectInfo) => void
 }
 
 const hasEditMetadata = async(musicInfo: LX.Music.MusicInfo) => {
@@ -46,21 +47,20 @@ const hasUrlCache = async(musicInfo: LX.Music.MusicInfo) => {
 export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
   const t = useI18n()
   const [visible, setVisible] = useState(false)
-  const menuRef = useRef<MenuType>(null)
   const selectInfoRef = useRef<SelectInfo>(initSelectInfo as SelectInfo)
   const [menus, setMenus] = useState<Menus>([])
 
   useImperativeHandle(ref, () => ({
-    show(selectInfo, position) {
+    show(selectInfo) {
       selectInfoRef.current = selectInfo
-      handleSetMenu(selectInfo.musicInfo)
-      if (visible) menuRef.current?.show(position)
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          menuRef.current?.show(position)
-        })
-      }
+      if (selectInfo.selectedList.length) {
+        setMenus([
+          { action: 'playLater', label: t('play_later') },
+          { action: 'move', label: t('move_to') },
+          { action: 'changePosition', label: t('change_position') },
+        ])
+      } else handleSetMenu(selectInfo.musicInfo)
+      setVisible(true)
     },
   }))
 
@@ -71,9 +71,12 @@ export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
     const menu = [
       { action: 'play', label: t('play') },
       { action: 'playLater', label: t('play_later') },
-      // { action: 'download', label: '下载' },
+      { action: radioAction, label: t('autoplay_radio_menu') },
+      ...isLocal ? [] : [{ action: 'download', label: downloadLabel(musicInfo.id) }],
       { action: 'add', label: t('add_to') },
+      { action: 'select', label: t('list_selection_start') },
       { action: 'move', label: t('move_to') },
+      ...isLocal ? [{ action: 'editMetadata', disabled: !edit_metadata, label: t('edit_metadata') }] : [],
       { action: 'changePosition', label: t('change_position') },
       { action: 'toggleSource', label: t('toggle_source') },
       { action: 'copyName', label: t('copy_name') },
@@ -83,7 +86,6 @@ export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
       { action: 'dislike', disabled: hasDislike(musicInfo), label: t('dislike') },
       { action: 'remove', label: t('delete') },
     ]
-    if (isLocal) menu.splice(5, 0, { action: 'editMetadata', disabled: !edit_metadata, label: t('edit_metadata') })
     setMenus(menu)
     void Promise.all([isLocal ? hasEditMetadata(musicInfo) : Promise.resolve(false), hasUrlCache(musicInfo)]).then(([_edit_metadata, _has_url_cache]) => {
       // console.log(_edit_metadata)
@@ -99,19 +101,27 @@ export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
         isUpdated ||= true
       }
 
-      if (isUpdated) setMenus([...menu])
+      if (isUpdated && selectInfoRef.current.musicInfo == musicInfo && !selectInfoRef.current.selectedList.length) setMenus([...menu])
     })
   }
 
   const handleMenuPress = ({ action }: typeof menus[number]) => {
     const selectInfo = selectInfoRef.current
     switch (action) {
+      case 'select':
+        props.onSelect(selectInfo)
+        break
       case 'play':
         props.onPlay(selectInfo)
         break
       case 'playLater':
         props.onPlayLater(selectInfo)
-
+        break
+      case radioAction:
+        props.onTrackRadio(selectInfo)
+        break
+      case 'download':
+        downloadSong(selectInfo.musicInfo)
         break
       case 'add':
         props.onAdd(selectInfo)
@@ -159,9 +169,8 @@ export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
     }
   }
 
-  return (
-    visible
-      ? <Menu ref={menuRef} menus={menus} onPress={handleMenuPress} />
-      : null
-  )
+  if (!visible) return null
+  const { musicInfo, selectedList } = selectInfoRef.current
+  return <Menu menus={menus} onPress={handleMenuPress} onHide={() => { setVisible(false) }}
+    title={selectedList.length ? t('list_selection_count', { num: selectedList.length }) : <SongHeading song={musicInfo} />} />
 })

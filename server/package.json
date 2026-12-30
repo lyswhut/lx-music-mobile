@@ -1,0 +1,13 @@
+{
+  "name": "yuntone-sync",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "mysql2": "3.27.0"
+  }
+}

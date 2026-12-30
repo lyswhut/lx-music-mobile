@@ -4,12 +4,16 @@ import { MUSIC_TOGGLE_MODE_LIST, MUSIC_TOGGLE_MODE } from '@/config/constant'
 import { useSettingValue } from '@/store/setting/hook'
 import { useI18n } from '@/lang'
 import { updateSetting } from '@/core/common'
-import Btn from './Btn'
+import { TouchableOpacity, StyleSheet } from 'react-native'
+import Text from '@/components/common/Text'
+import { Icon } from '@/components/common/Icon'
+import { useTheme } from '@/store/theme/hook'
 
 
 export default memo(() => {
   const togglePlayMethod = useSettingValue('player.togglePlayMethod')
   const t = useI18n()
+  const theme = useTheme()
 
   const toggleNextPlayMode = () => {
     let index = MUSIC_TOGGLE_MODE_LIST.indexOf(togglePlayMethod)
@@ -59,5 +63,15 @@ export default memo(() => {
     return playModeIcon
   }, [togglePlayMethod])
 
-  return <Btn icon={playModeIcon} onPress={toggleNextPlayMode} />
+  return (
+    <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={toggleNextPlayMode}>
+      <Icon name={playModeIcon} rawSize={20} color={theme['c-750']} />
+      <Text numberOfLines={1} size={11} style={styles.label} color={theme['c-750']}>{t('now_mode')}</Text>
+    </TouchableOpacity>
+  )
+})
+
+const styles = StyleSheet.create({
+  button: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 52 },
+  label: { fontWeight: '600' },
 })

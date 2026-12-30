@@ -12,17 +12,20 @@ export interface InitState {
      * 是否属于 “稍后播放”
      */
     isTempPlay: boolean
+    quality?: { apiId: string, type?: LX.Quality, localFormat?: string, unavailable: LX.Quality[], track?: LX.Music.MusicInfoOnline }
   }
   playInfo: LX.Player.PlayInfo
   musicInfo: LX.Player.MusicInfo
 
   isPlay: boolean
+  hasPlayed: boolean
   volume: number
   playRate: number
   statusText: string
 
   playedList: LX.Player.PlayMusicInfo[]
   tempPlayList: LX.Player.PlayMusicInfo[]
+  queueTracks: LX.Music.MusicInfo[] | null
 
   loadErrorPicUrl: string
 
@@ -64,6 +67,7 @@ const state: InitState = {
   },
 
   isPlay: false,
+  hasPlayed: false,
   volume: 1,
   playRate: 1,
   statusText: '',
@@ -71,6 +75,7 @@ const state: InitState = {
 
   playedList: [],
   tempPlayList: [],
+  queueTracks: null,
 
   progress: {
     nowPlayTime: 0,

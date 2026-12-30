@@ -5,19 +5,8 @@ require Pod::Executable.execute_command('node', ['-p',
     {paths: [process.argv[1]]},
   )', __dir__]).strip
 
-platform :ios, min_ios_version_supported
+platform :ios, '14.0'
 prepare_react_native_project!
-
-# If you are using a `react-native-flipper` your iOS build will fail when `NO_FLIPPER=1` is set.
-# because `react-native-flipper` depends on (FlipperKit,...) that will be excluded
-#
-# To fix this you can also exclude `react-native-flipper` using a `react-native.config.js`
-# ```js
-# module.exports = {
-#   dependencies: {
-#     ...(process.env.NO_FLIPPER ? { 'react-native-flipper': { platforms: { ios: null } } } : {}),
-# ```
-flipper_config = ENV['NO_FLIPPER'] == "1" ? FlipperConfiguration.disabled : FlipperConfiguration.enabled
 
 linkage = ENV['USE_FRAMEWORKS']
 if linkage != nil
@@ -30,11 +19,7 @@ target 'LxMusicMobile' do
 
   use_react_native!(
     :path => config[:reactNativePath],
-    # Enables Flipper.
-    #
-    # Note that if you have use_frameworks! enabled, Flipper will not work and
-    # you should disable the next line.
-    :flipper_configuration => flipper_config,
+    :flipper_configuration => FlipperConfiguration.disabled,
     # An absolute path to your application root.
     :app_path => "#{Pod::Config.instance.installation_root}/.."
   )
@@ -44,12 +29,37 @@ target 'LxMusicMobile' do
     # Pods for testing
   end
 
+  pre_install do |installer|
+    # The app bundles its own subset of MaterialIcons.ttf.
+    installer.pod_targets.each do |target|
+      next unless target.pod_name == 'RNVectorIcons'
+      target.resource_paths.each_value do |paths|
+        paths.reject! { |path| File.basename(path) == 'MaterialIcons.ttf' }
+      end
+    end
+  end
+
   post_install do |installer|
-    # https://github.com/facebook/react-native/blob/main/packages/react-native/scripts/react_native_pods.rb#L197-L202
     react_native_post_install(
       installer,
       config[:reactNativePath],
       :mac_catalyst_enabled => false
     )
+
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |build|
+        settings = build.build_settings
+        settings['IPHONEOS_DEPLOYMENT_TARGET'] = '14.0'
+        if ['react-native-track-player', 'SwiftAudioEx'].include?(target.name)
+          settings['SWIFT_VERSION'] = '5.0'
+          settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+        end
+      end
+    end
+
+    Dir.glob(installer.sandbox.root.join('Target Support Files', '**', '*.xcconfig')).each do |path|
+      contents = File.read(path)
+      File.write(path, contents) if contents.gsub!(/\bDT_TOOLCHAIN_DIR\b/, 'TOOLCHAIN_DIR')
+    end
   end
 end

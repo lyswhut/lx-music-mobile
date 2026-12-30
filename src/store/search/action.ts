@@ -1,4 +1,4 @@
-import state, { type InitState } from './state'
+import state from './state'
 // let isInitedSearchHistory = false
 // const saveSearchHistoryListThrottle = throttle((list: LX.List.SearchHistoryList) => {
 //   saveSearchHistoryList(list)
@@ -30,18 +30,8 @@ import state, { type InitState } from './state'
 
 
 export default {
-  setSearchType(type: InitState['searchType']) {
-    state.searchType = type
-  },
   setSearchText(text: string) {
     state.searchText = text
-  },
-  setTipListInfo(keyword: InitState['tipListInfo']['text'], source: InitState['tipListInfo']['source']) {
-    state.tipListInfo.text = keyword
-    state.tipListInfo.source = source
-  },
-  setTipList(list: InitState['tipListInfo']['list']) {
-    state.tipListInfo.list = list
   },
   setHistoryWord(list: string[]) {
     state.historyList = list

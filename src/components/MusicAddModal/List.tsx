@@ -1,74 +1,51 @@
-import { useMemo, useState } from 'react'
-import { ScrollView, TouchableOpacity, View } from 'react-native'
-
+import { FlatList, StyleSheet } from 'react-native'
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons'
+import SpringPressable from '@/components/common/SpringPressable'
 import Text from '@/components/common/Text'
-import { useMyList } from '@/store/list/hook'
-import ListItem, { styles as listStyles } from './ListItem'
-import CreateUserList from './CreateUserList'
-import { useWindowSize } from '@/utils/hooks'
-import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
-import { createStyle } from '@/utils/tools'
-import { scaleSizeW } from '@/utils/pixelRatio'
+import { useMyList } from '@/store/list/hook'
+import { useGlassColors } from '@/components/common/Glass'
+import ListItem from './ListItem'
 
-const styles = createStyle({
-  list: {
-    paddingLeft: 15,
-    paddingRight: 2,
-    paddingBottom: 5,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    // backgroundColor: 'rgba(0,0,0,0.2)'
-    // justifyContent: 'center',
-  },
-})
-const MIN_WIDTH = scaleSizeW(150)
-const PADDING = styles.list.paddingLeft + styles.list.paddingRight
+interface Props {
+  song?: LX.Music.MusicInfo
+  excludeId: string
+  saving: boolean
+  onSelect: (id: string) => void
+  onCreate: () => void
+}
 
-
-const EditListItem = ({ itemWidth }: {
-  itemWidth: number
-}) => {
-  const [isEdit, setEdit] = useState(false)
-  const theme = useTheme()
+export default ({ song, excludeId, saving, onSelect, onCreate }: Props) => {
+  const [love, ...playlists] = useMyList()
   const t = useI18n()
-
+  const { theme, accent } = useGlassColors()
+  const row = (item: LX.List.MyListInfo) => (
+    <ListItem key={item.id} list={item} song={song} disabled={saving} onSelect={onSelect} />
+  )
   return (
-    <View style={{ ...listStyles.listItem, width: itemWidth }}>
-      <TouchableOpacity
-        style={{ ...listStyles.button, borderColor: theme['c-primary-light-200-alpha-700'], borderStyle: 'dashed' }}
-        onPress={() => { setEdit(true) }}
-      >
-        <Text style={{ opacity: isEdit ? 0 : 1 }} numberOfLines={1} size={14} color={theme['c-button-font']}>{t('list_create')}</Text>
-      </TouchableOpacity>
-      {
-        isEdit
-          ? <CreateUserList isEdit={isEdit} onHide={() => { setEdit(false) }} />
-          : null
-      }
-    </View>
+    <FlatList
+      style={styles.list}
+      contentContainerStyle={styles.content}
+      data={playlists.filter(item => item.id != excludeId)}
+      keyExtractor={item => item.id}
+      renderItem={({ item }) => row(item)}
+      ListHeaderComponent={<>
+        {love.id != excludeId && row(love)}
+        <Text accessibilityRole="header" size={13} color={theme['c-650']} style={styles.heading}>{t('nav_love')}</Text>
+        <SpringPressable accessibilityRole="button" scaleTo={0.98} disabled={saving}
+          contentStyle={styles.create} onPress={onCreate}>
+          <MaterialIcons name="add" color={accent} size={24} />
+          <Text size={16} color={accent} style={styles.label}>{t('list_create')}</Text>
+        </SpringPressable>
+      </>}
+    />
   )
 }
 
-export default ({ musicInfo, onPress }: {
-  musicInfo: LX.Music.MusicInfo
-  onPress: (listInfo: LX.List.MyListInfo) => void
-}) => {
-  const windowSize = useWindowSize()
-  const allList = useMyList()
-  const itemWidth = useMemo(() => {
-    let w = Math.floor(windowSize.width * 0.9 - PADDING)
-    let n = Math.floor(w / MIN_WIDTH)
-    if (n > 10) n = 10
-    return Math.floor((w - 1) / n)
-  }, [windowSize])
-
-  return (
-    <ScrollView style={{ flexGrow: 0 }}>
-      <View style={styles.list} onStartShouldSetResponder={() => true}>
-        { allList.map(info => <ListItem key={info.id} listInfo={info} musicInfo={musicInfo} onPress={onPress} width={itemWidth} />) }
-        <EditListItem itemWidth={itemWidth} />
-      </View>
-    </ScrollView>
-  )
-}
+const styles = StyleSheet.create({
+  list: { flexGrow: 0, flexShrink: 1 },
+  content: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 12 },
+  heading: { marginTop: 16, marginBottom: 2, fontWeight: '600' },
+  create: { flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingLeft: 5, gap: 17 },
+  label: { fontWeight: '600', flexShrink: 1 },
+})

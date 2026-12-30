@@ -1,4 +1,5 @@
-import { Navigation } from 'react-native-navigation'
+import { Platform } from 'react-native'
+import { Navigation, OptionsModalPresentationStyle, OptionsModalTransitionStyle, type AnimationOptions } from 'react-native-navigation'
 // import { InteractionManager } from 'react-native'
 
 import {
@@ -6,14 +7,20 @@ import {
   PLAY_DETAIL_SCREEN,
   SONGLIST_DETAIL_SCREEN,
   COMMENT_SCREEN,
+  ARTIST_ALBUM_SCREEN,
+  DRIVING_MODE_SCREEN,
   // SETTING_SCREEN,
 } from './screenNames'
+import { type ArtistAlbumRouteParams } from '@/screens/ArtistAlbum'
 
 import themeState from '@/store/theme/state'
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
-import { getStatusBarStyle } from './utils'
+import { getNavigationBarOptions, getStatusBarStyle } from './utils'
 import { windowSizeTools } from '@/utils/windowSizeTools'
 import { type ListInfoItem } from '@/store/songlist/state'
+
+const getPushOptions = (androidAnimations: () => AnimationOptions) =>
+  Platform.OS == 'ios' ? { popGesture: true } : { animations: androidAnimations() }
 
 // const store = getStore()
 // const getTheme = () => getter('common', 'theme')(store.getState())
@@ -71,10 +78,7 @@ export async function pushHomeScreen() {
                 style: getStatusBarStyle(theme.isDark),
                 backgroundColor: 'transparent',
               },
-              navigationBar: {
-                // visible: false,
-                backgroundColor: theme['c-content-background'],
-              },
+              ...getNavigationBarOptions(theme['c-content-background']),
               layout: {
                 componentBackgroundColor: theme['c-content-background'],
               },
@@ -85,120 +89,90 @@ export async function pushHomeScreen() {
     },
   })
 }
-export function pushPlayDetailScreen(componentId: string, skipAnimation = false) {
-  /*
-    Navigation.setDefaultOptions({
-      topBar: {
-        background: {
-          color: '#039893',
-        },
-        title: {
-          color: 'white',
-        },
-        backButton: {
-          title: '', // Remove previous screen name from back button
-          color: 'white',
-        },
-        buttonColor: 'white',
-      },
-      statusBar: {
-        style: 'light',
-      },
-      layout: {
-        orientation: ['portrait'],
-      },
-      bottomTabs: {
-        titleDisplayMode: 'alwaysShow',
-      },
-      bottomTab: {
-        textColor: 'gray',
-        selectedTextColor: 'black',
-        iconColor: 'gray',
-        selectedIconColor: 'black',
-      },
-    })
-  */
+export function showPlayDetailScreen(skipAnimation = false) {
   requestAnimationFrame(() => {
     const theme = themeState.theme
-
-    void Navigation.push(componentId, {
-      component: {
-        name: PLAY_DETAIL_SCREEN,
-        options: {
-          topBar: {
-            visible: false,
-            height: 0,
-            drawBehind: false,
-          },
-          statusBar: {
-            drawBehind: true,
-            visible: true,
-            style: getStatusBarStyle(theme.isDark),
-            backgroundColor: 'transparent',
-          },
-          navigationBar: {
-            // visible: false,
-            backgroundColor: theme['c-content-background'],
-          },
-          layout: {
-            componentBackgroundColor: theme['c-content-background'],
-          },
-          animations: {
-            push: skipAnimation ? {} : {
-              sharedElementTransitions: [
-                {
-                  fromId: NAV_SHEAR_NATIVE_IDS.playDetail_pic,
-                  toId: NAV_SHEAR_NATIVE_IDS.playDetail_pic,
-                  interpolation: { type: 'spring' },
+    // Keep the previous screen attached while the player follows the finger.
+    void Navigation.showModal({
+      stack: {
+        children: [{
+          component: {
+            name: PLAY_DETAIL_SCREEN,
+            options: {
+              ...(Platform.OS == 'ios' ? {
+                modalPresentationStyle: OptionsModalPresentationStyle.overFullScreen,
+                modalTransitionStyle: OptionsModalTransitionStyle.coverVertical,
+              } : { modalPresentationStyle: OptionsModalPresentationStyle.overCurrentContext }),
+              topBar: { visible: false, height: 0, drawBehind: false },
+              statusBar: {
+                drawBehind: true,
+                visible: true,
+                style: getStatusBarStyle(theme.isDark),
+                backgroundColor: 'transparent',
+              },
+              ...getNavigationBarOptions(theme['c-content-background']),
+              layout: { backgroundColor: 'transparent', componentBackgroundColor: 'transparent' },
+              animations: Platform.OS == 'ios' ? {
+                showModal: { enter: { enabled: !skipAnimation, waitForRender: true } },
+                dismissModal: { exit: { enabled: true } },
+              } : {
+                showModal: skipAnimation ? { enter: { enabled: false, waitForRender: true } } : {
+                  enter: { waitForRender: true },
+                  sharedElementTransitions: [
+                    {
+                      fromId: NAV_SHEAR_NATIVE_IDS.playDetail_pic,
+                      toId: NAV_SHEAR_NATIVE_IDS.playDetail_pic,
+                      interpolation: { type: 'spring' },
+                    },
+                  ],
+                  elementTransitions: [
+                    {
+                      id: NAV_SHEAR_NATIVE_IDS.playDetail_header,
+                      alpha: {
+                        from: 0,
+                        duration: 280,
+                        interpolation: { type: 'decelerate' },
+                      },
+                      translationY: {
+                        from: -24,
+                        duration: 280,
+                        interpolation: { type: 'decelerate' },
+                      },
+                    },
+                    {
+                      id: NAV_SHEAR_NATIVE_IDS.playDetail_player,
+                      alpha: {
+                        from: 0,
+                        duration: 300,
+                        interpolation: { type: 'decelerate' },
+                      },
+                      translationY: {
+                        from: 36,
+                        duration: 300,
+                        interpolation: { type: 'decelerate' },
+                      },
+                    },
+                  ],
                 },
-              ],
-              elementTransitions: [
-                {
-                  id: NAV_SHEAR_NATIVE_IDS.playDetail_header,
-                  alpha: {
-                    from: 0, // We don't declare 'to' value as that is the element's current alpha value, here we're essentially animating from 0 to 1
-                    duration: 300,
+                dismissModal: {
+                  exit: {
+                    translationY: {
+                      from: 0,
+                      to: windowSizeTools.getSize().height,
+                      duration: 250,
+                      interpolation: { type: 'fastOutSlowIn' },
+                    },
                   },
-                  translationY: {
-                    from: -32, // Animate translationY from 16dp to 0dp
-                    duration: 300,
-                  },
-                },
-                {
-                  id: NAV_SHEAR_NATIVE_IDS.playDetail_player,
-                  alpha: {
-                    from: 0, // We don't declare 'to' value as that is the element's current alpha value, here we're essentially animating from 0 to 1
-                    duration: 300,
-                  },
-                  translationY: {
-                    from: 32, // Animate translationY from 16dp to 0dp
-                    duration: 300,
-                  },
-                },
-              ],
-              // content: {
-              //   translationX: {
-              //     from: windowSizeTools.getSize().width,
-              //     to: 0,
-              //     duration: 300,
-              //   },
-              // },
-            },
-            pop: {
-              content: {
-                translationX: {
-                  from: 0,
-                  to: windowSizeTools.getSize().width,
-                  duration: 300,
                 },
               },
             },
           },
-        },
+        }],
       },
     })
   })
 }
+
 export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem) {
   const theme = themeState.theme
 
@@ -221,14 +195,11 @@ export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem
             style: getStatusBarStyle(theme.isDark),
             backgroundColor: 'transparent',
           },
-          navigationBar: {
-            // visible: false,
-            backgroundColor: theme['c-content-background'],
-          },
+          ...getNavigationBarOptions(theme['c-content-background']),
           layout: {
             componentBackgroundColor: theme['c-content-background'],
           },
-          animations: {
+          ...getPushOptions(() => ({
             push: {
               sharedElementTransitions: [
                 {
@@ -297,7 +268,7 @@ export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem
               //   },
               // },
             },
-          },
+          })),
         },
       },
     })
@@ -354,34 +325,103 @@ export function pushCommentScreen(componentId: string) {
             style: getStatusBarStyle(theme.isDark),
             backgroundColor: 'transparent',
           },
-          navigationBar: {
-            // visible: false,
-            backgroundColor: theme['c-content-background'],
-          },
+          ...getNavigationBarOptions(theme['c-content-background']),
           layout: {
             componentBackgroundColor: theme['c-content-background'],
           },
-          animations: {
+          ...getPushOptions(() => ({
             push: {
               content: {
+                alpha: {
+                  from: 0.5,
+                  to: 1,
+                  duration: 240,
+                  interpolation: { type: 'fastOutSlowIn' },
+                },
                 translationX: {
-                  from: windowSizeTools.getSize().width,
+                  from: windowSizeTools.getSize().width * 0.25,
                   to: 0,
-                  duration: 300,
+                  duration: 260,
+                  interpolation: { type: 'fastOutSlowIn' },
                 },
               },
             },
             pop: {
               content: {
+                alpha: {
+                  from: 1,
+                  to: 0.4,
+                  duration: 220,
+                  interpolation: { type: 'fastOutSlowIn' },
+                },
                 translationX: {
                   from: 0,
-                  to: windowSizeTools.getSize().width,
-                  duration: 300,
+                  to: windowSizeTools.getSize().width * 0.25,
+                  duration: 240,
+                  interpolation: { type: 'fastOutSlowIn' },
                 },
               },
             },
-          },
+          })),
         },
+      },
+    })
+  })
+}
+
+export function pushArtistAlbumScreen(componentId: string, params: ArtistAlbumRouteParams) {
+  requestAnimationFrame(() => {
+    const theme = themeState.theme
+    void Navigation.push(componentId, {
+      component: {
+        name: ARTIST_ALBUM_SCREEN,
+        passProps: { params },
+        options: {
+          topBar: { visible: false, height: 0, drawBehind: false },
+          statusBar: {
+            drawBehind: true,
+            visible: true,
+            style: getStatusBarStyle(theme.isDark),
+            backgroundColor: 'transparent',
+          },
+          ...getNavigationBarOptions(theme['c-content-background']),
+          layout: { componentBackgroundColor: theme['c-content-background'] },
+          ...getPushOptions(() => ({
+            push: {
+              content: {
+                alpha: { from: 0.5, to: 1, duration: 240, interpolation: { type: 'fastOutSlowIn' } },
+                translationX: { from: windowSizeTools.getSize().width * 0.25, to: 0, duration: 260, interpolation: { type: 'fastOutSlowIn' } },
+              },
+            },
+            pop: {
+              content: {
+                alpha: { from: 1, to: 0.4, duration: 220, interpolation: { type: 'fastOutSlowIn' } },
+                translationX: { from: 0, to: windowSizeTools.getSize().width * 0.25, duration: 240, interpolation: { type: 'fastOutSlowIn' } },
+              },
+            },
+          })),
+        },
+      },
+    })
+  })
+}
+
+export function showDrivingModeScreen() {
+  requestAnimationFrame(() => {
+    void Navigation.showModal({
+      stack: {
+        children: [{
+          component: {
+            name: DRIVING_MODE_SCREEN,
+            options: {
+              topBar: { visible: false, height: 0, drawBehind: false },
+              statusBar: { drawBehind: true, visible: true, style: 'light', backgroundColor: 'transparent' },
+              ...(Platform.OS == 'ios' && { modalPresentationStyle: OptionsModalPresentationStyle.fullScreen }),
+              ...getNavigationBarOptions('#000000'),
+              layout: { backgroundColor: '#000000', componentBackgroundColor: '#000000' },
+            },
+          },
+        }],
       },
     })
   })

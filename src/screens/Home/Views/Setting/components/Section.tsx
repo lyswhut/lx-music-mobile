@@ -1,9 +1,10 @@
-import { View } from 'react-native'
+import { createContext, useContext } from 'react'
+import { StyleSheet, View } from 'react-native'
 
-import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { useGlassColors } from '@/components/common/Glass'
 import Text from '@/components/common/Text'
 
+export const ShowSectionTitles = createContext(true)
 
 interface Props {
   title: string
@@ -11,28 +12,30 @@ interface Props {
 }
 
 export default ({ title, children }: Props) => {
-  const theme = useTheme()
+  const { theme, cardBg, cardBorder, radii } = useGlassColors()
+  const showTitle = useContext(ShowSectionTitles)
 
   return (
     <View style={styles.container}>
-      <Text style={{ ...styles.title, borderLeftColor: theme['c-primary'] }} size={16} >{title}</Text>
-      <View>
+      {showTitle && <Text accessibilityRole="header" color={theme['c-650']} style={styles.title} size={15}>{title}</Text>}
+      <View style={[styles.card, { backgroundColor: cardBg, borderColor: cardBorder, borderRadius: radii.card }]}>
         {children}
       </View>
     </View>
   )
 }
 
-
-const styles = createStyle({
-  container: {
-    // paddingLeft: 10,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
+const styles = StyleSheet.create({
+  container: { marginBottom: 20 },
+  card: {
+    borderWidth: 0.75,
+    paddingVertical: 18,
+    paddingRight: 16,
   },
   title: {
-    borderLeftWidth: 5,
-    paddingLeft: 12,
-    marginBottom: 10,
-    // lineHeight: 16,
+    fontWeight: '600',
+    letterSpacing: -0.15,
+    paddingLeft: 16,
+    marginBottom: 8,
   },
 })

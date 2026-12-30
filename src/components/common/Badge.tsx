@@ -1,53 +1,34 @@
-import { memo, useMemo } from 'react'
-import { createStyle } from '@/utils/tools'
+import { memo } from 'react'
+import { StyleSheet, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import Text from './Text'
-// const menuItemHeight = 42
-// const menuItemWidth = 100
 
-const styles = createStyle({
-  text: {
-    // paddingLeft: 4,
-    // paddingRight: 4,
-    // borderRadius: 2,
-    // lineHeight: 12,
-    // marginTop: 2,
-    marginRight: 5,
-    fontWeight: '400',
-    // marginRight: 5,
-    // marginBottom: 2,
-    // alignSelf: 'flex-start',
-    alignSelf: 'center',
-  },
-})
-
-export type BadgeType = 'normal' | 'secondary' | 'tertiary'
+export type BadgeType = 'normal' | 'secondary' | 'tertiary' | 'offline'
 
 export default memo(({ type = 'normal', children }: {
   type?: BadgeType
   children: string
 }) => {
   const theme = useTheme()
-  // console.log(visible)
-  const colors = useMemo(() => {
-    const colors = { textColor: '' }
-    switch (type) {
-      case 'normal':
-        // colors.bgColor = theme.primary
-        colors.textColor = theme['c-badge-primary']
-        break
-      case 'secondary':
-        // colors.bgColor = theme.primary
-        colors.textColor = theme['c-badge-secondary']
-        break
-      case 'tertiary':
-        // colors.bgColor = theme.primary
-        colors.textColor = theme['c-badge-tertiary']
-        break
-    }
-    return colors
-  }, [type, theme])
+  const color = {
+    normal: theme['c-850'],
+    secondary: theme['c-primary-dark-500'],
+    tertiary: theme['c-750'],
+    offline: theme.isDark ? '#82deba' : '#17674e',
+  }[type]
+  return (
+    <View style={styles.pill}>
+      <View style={[styles.tint, { backgroundColor: color, opacity: theme.isDark ? 0.12 : 0.065 }]} />
+      <View style={[styles.rim, { borderColor: color }]} />
+      <Text style={styles.text} size={10} numberOfLines={1} color={color}>{children}</Text>
+    </View>
+  )
+})
 
-  return <Text style={styles.text} size={9} color={colors.textColor}>{children}</Text>
+const styles = StyleSheet.create({
+  pill: { alignSelf: 'center', marginRight: 5, paddingHorizontal: 5, paddingVertical: 1 },
+  tint: { ...StyleSheet.absoluteFillObject, borderRadius: 6 },
+  rim: { ...StyleSheet.absoluteFillObject, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, opacity: 0.42 },
+  text: { fontWeight: '600', fontVariant: ['tabular-nums'], letterSpacing: 0.2, includeFontPadding: false },
 })
 

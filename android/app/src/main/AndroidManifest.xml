@@ -6,10 +6,14 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
 
     <application
       android:name=".MainApplication"
@@ -89,6 +93,24 @@
           <data android:pathPattern=".*\\..*\\..*\\.lxmc" />
           <data android:pathSuffix=".lxmc" tools:targetApi="s" />
         </intent-filter>
+
+        <meta-data
+          android:name="android.app.shortcuts"
+          android:resource="@xml/shortcuts" />
+
+        <intent-filter>
+          <action android:name="android.intent.action.VIEW" />
+          <category android:name="android.intent.category.DEFAULT" />
+          <category android:name="android.intent.category.BROWSABLE" />
+          <data android:scheme="yuyin"
+            android:host="shortcut"
+            android:pathPrefix="/" />
+        </intent-filter>
+
+        <intent-filter>
+          <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+          <category android:name="android.intent.category.DEFAULT" />
+        </intent-filter>
       </activity>
 
       <!-- Define a FileProvider for API24+ -->
@@ -104,5 +126,72 @@
           android:name="android.support.FILE_PROVIDER_PATHS"
           android:resource="@xml/file_paths" />
       </provider>
+      <receiver
+        android:name=".widget.MusicWidgetSmallProvider"
+        android:exported="true"
+        android:label="@string/app_name">
+        <intent-filter>
+          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/widget_music_small_info" />
+      </receiver>
+
+      <receiver
+        android:name=".widget.MusicWidgetLargeProvider"
+        android:exported="true"
+        android:label="@string/app_name">
+        <intent-filter>
+          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/widget_music_large_info" />
+      </receiver>
+
+      <meta-data
+        android:name="com.google.android.gms.car.application"
+        android:resource="@xml/automotive_app_desc" />
+
+      <meta-data
+        android:name="androidx.car.app.TintableAttributionIcon"
+        android:resource="@drawable/ic_tile_music" />
+
+      <service
+        android:name=".system.PlaybackTileService"
+        android:exported="true"
+        android:icon="@drawable/ic_tile_music"
+        android:label="@string/app_name"
+        android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+        <intent-filter>
+          <action android:name="android.service.quicksettings.action.QS_TILE" />
+        </intent-filter>
+        <meta-data
+          android:name="android.service.quicksettings.ACTIVE_TILE"
+          android:value="true" />
+        <meta-data
+          android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+          android:value="true" />
+      </service>
+
+      <service
+        android:name=".system.YuyinMediaBrowserService"
+        android:exported="true">
+        <intent-filter>
+          <action android:name="android.media.browse.MediaBrowserService" />
+        </intent-filter>
+      </service>
+
+      <receiver
+        android:name=".system.NotificationActionReceiver"
+        android:exported="false">
+        <intent-filter>
+          <action android:name="cn.toside.music.mobile.ACTION_TOGGLE_FAVORITE" />
+          <action android:name="cn.toside.music.mobile.ACTION_CYCLE_MODE" />
+          <action android:name="cn.toside.music.mobile.ACTION_CLOSE_PLAYER" />
+          <action android:name="cn.toside.music.mobile.ACTION_TILE_PLAY_PAUSE" />
+        </intent-filter>
+      </receiver>
     </application>
 </manifest>

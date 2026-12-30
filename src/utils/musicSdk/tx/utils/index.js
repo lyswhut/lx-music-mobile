@@ -1,7 +1,7 @@
 import { httpFetch } from '@/utils/request'
 import { zzcSign } from './crypto'
 
-export const signRequest = async(data) => {
+export const signRequest = async(data, timeout) => {
   // console.log(data)
   const sign = await zzcSign(JSON.stringify(data))
   // console.log('sign', sign)
@@ -11,5 +11,6 @@ export const signRequest = async(data) => {
       'User-Agent': 'QQMusic 14090508(android 12)',
     },
     body: data,
+    timeout,
   }).promise
 }

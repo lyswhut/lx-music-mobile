@@ -22,11 +22,6 @@ declare global {
       'common.apiSource': string
 
       /**
-       * 音源名称类型，原名、别名
-       */
-      'common.sourceNameType': 'alias' | 'real'
-
-      /**
        * 歌曲分享方式
        */
       'common.shareType': 'system' | 'clipboard'
@@ -75,6 +70,31 @@ declare global {
        * 总是保留状态栏高度
        */
       'common.alwaysKeepStatusbarHeight': boolean
+
+      /**
+       * 液态玻璃渲染档位
+       */
+      'common.glassQuality': 'high' | 'standard' | 'low'
+
+      /**
+       * 极简模式（仅保留推荐、收藏与搜索的留白听歌界面）
+       */
+      'common.minimalMode': boolean
+
+      /**
+       * 主题外观模式（跟随系统 / 浅色 / 深色）
+       */
+      'theme.mode': 'system' | 'light' | 'dark'
+
+      /**
+       * 主题强调色（6 精选色或跟随封面）
+       */
+      'theme.accent': 'crimson' | 'emerald' | 'azure' | 'amber' | 'violet' | 'slate' | 'cover'
+
+      /**
+       * OLED 纯黑深色背景
+       */
+      'theme.oledBlack': boolean
 
       /**
        * 主题id
@@ -170,6 +190,31 @@ declare global {
        * 是否启用音频卸载功能（这可以节省耗电量，没有播放异常问题不建议关闭）
        */
       'player.isEnableAudioOffload': boolean
+
+      /**
+       * 播放/暂停/切歌与定时停止时启用平滑淡入淡出
+       */
+      'player.isEnableAudioFade': boolean
+
+      /**
+       * 队列播完后自动按口味续播相似曲目（无限漫游）
+       */
+      'player.isAutoplay': boolean
+
+      /**
+       * 均衡器预设
+       */
+      'player.eqPreset': 'off' | 'pop' | 'bass' | 'vocal' | 'night' | 'custom'
+
+      /**
+       * 5 段均衡器增益 (dB, -12 ~ 12)
+       */
+      'player.eqBands': number[]
+
+      /**
+       * 低音增强强度 (0 ~ 1000)
+       */
+      'player.bassBoost': number
 
       /**
        * 是否显示歌词翻译
@@ -350,6 +395,71 @@ declare global {
        * 文件命名方式
        */
       'download.fileName': '歌名 - 歌手' | '歌手 - 歌名' | '歌名'
+
+      /**
+       * 离线保存独立音质
+       */
+      'download.quality': 'follow' | '128k' | '320k' | 'flac' | 'flac24bit'
+
+      /**
+       * 仅在 Wi-Fi 下执行离线下载
+       */
+      'download.wifiOnly': boolean
+
+      /**
+       * 资料库自建歌单视图模式
+       */
+      'library.playlistView': 'list' | 'grid'
+
+      /**
+       * 响度均衡开关
+       */
+      'player.loudnessNorm': boolean
+
+      /**
+       * 输出设备档案开关（按蓝牙/有线/扬声器记忆音量、均衡器与音质）
+       */
+      'player.deviceProfiles': boolean
+
+      /**
+       * 连接耳机/蓝牙音频设备后自动续播
+       */
+      'player.autoResumeHeadset': boolean
+
+      /**
+       * 连接车载蓝牙时自动进入驾驶模式
+       */
+      'player.autoDrivingMode': boolean
+
+      /**
+       * 外部歌词显示模式（关闭 / 桌面悬浮 / 状态栏歌词）
+       */
+      'lyric.displayMode': 'off' | 'desktop' | 'statusbar'
+
+      /**
+       * 桌面歌词样式预设
+       */
+      'desktopLyric.preset': 'compact' | 'standard' | 'cinema'
+
+      /**
+       * 首页按时段自动调整区块顺序
+       */
+      'home.autoTimeOrder': boolean
+
+      /**
+       * 首页区块自定义顺序
+       */
+      'home.sectionOrder': string[]
+
+      /**
+       * 首页已隐藏区块列表
+       */
+      'home.hiddenSections': string[]
+
+      /**
+       * 首次启动口味冷启动是否已完成或跳过
+       */
+      'onboarding.tasteCompleted': boolean
 
       /**
        * 是否启用同步

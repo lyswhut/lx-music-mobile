@@ -1,18 +1,19 @@
-import { useMemo, useState, useEffect, memo } from 'react'
-import { View, ScrollView } from 'react-native'
+import { useCallback, useMemo, memo } from 'react'
+import { Platform, View, ScrollView } from 'react-native'
 
 import { compareVer, sizeFormate } from '@/utils'
 
 import Button from '@/components/common/Button'
-import { updateApp } from '@/utils/version'
+import { getContrastTextColor } from '@/components/common/Glass'
 import { createStyle } from '@/utils/tools'
+import { useBackHandler } from '@/utils/hooks/useBackHandler'
 import { useTheme } from '@/store/theme/hook'
 import { type VersionInfo } from '@/store/version/state'
 import Text from '@/components/common/Text'
 import { useI18n } from '@/lang'
 import { useVersionDownloadProgressUpdated, useVersionInfo, useVersionInfoIgnoreVersionUpdated } from '@/store/version/hook'
 import ModalContent from './ModalContent'
-import { checkUpdate, downloadUpdate, hideModal, setIgnoreVersion } from '@/core/version'
+import { checkUpdate, downloadUpdate, hideModal, installUpdate, setIgnoreVersion } from '@/core/version'
 
 const VersionItem = ({ version, desc }: VersionInfo) => {
   return (
@@ -42,7 +43,7 @@ const Content = memo(({ title, newVersionInfo }: {
     <View style={styles.main}>
       <Text style={styles.title}>{title}</Text>
       <ScrollView style={styles.content} keyboardShouldPersistTaps={'always'}>
-        <Text style={styles.label}>{t('version_label_latest_ver')}{newVersionInfo?.version}</Text>
+        {newVersionInfo && <Text style={styles.label}>{t('version_label_latest_ver')}{newVersionInfo.version}</Text>}
         <Text style={styles.label}>{t('version_label_current_ver')}{currentVer}</Text>
         {
           newVersionInfo?.desc
@@ -77,128 +78,72 @@ const currentVer = process.versions.app
 const VersionModal = ({ componentId }: { componentId: string }) => {
   const theme = useTheme()
   const t = useI18n()
-  const versionInfo = useVersionInfo()
+  const { status, isUnknown, isLatest, newVersion } = useVersionInfo()
   const progress = useVersionDownloadProgressUpdated()
   const ignoreVersion = useVersionInfoIgnoreVersionUpdated()
-  const [ignoreBtn, setIgnoreBtn] = useState({ text: t('version_btn_ignore'), show: true, disabled: false })
-  const [closeBtnText, setCloseBtnText] = useState(t('version_btn_close'))
-  const [confirmBtn, setConfirmBtn] = useState({ text: '', show: true, disabled: false })
-  const [title, setTitle] = useState('')
-  const [tip, setTip] = useState('')
-
-
-  useEffect(() => {
-    let ignoreBtnConfig = { ...ignoreBtn }
-    if (versionInfo.isLatest) {
-      setTitle(t('version_title_latest'))
-      setTip('')
-      ignoreBtnConfig.show = false
-      setConfirmBtn({ text: t('version_btn_new'), show: false, disabled: true })
-      setCloseBtnText(t('version_btn_close'))
-    } else if (versionInfo.isUnknown) {
-      setTitle(t('version_title_unknown'))
-      setTip(t('version_tip_unknown'))
-      ignoreBtnConfig.show = false
-      setConfirmBtn({ text: t('version_btn_failed'), show: true, disabled: false })
-      setCloseBtnText(t('version_btn_close'))
-    } else {
-      switch (versionInfo.status) {
-        case 'downloading':
-          setTitle(t('version_title_new'))
-          setTip(t('version_btn_downloading', {
-            total: sizeFormate(progress.total),
-            current: sizeFormate(progress.current),
-            progress: progress.total ? (progress.current / progress.total * 100).toFixed(2) : '0',
-          }))
-          if (ignoreBtnConfig.show) ignoreBtnConfig.show = false
-          if (!confirmBtn.disabled) setConfirmBtn({ text: t('version_btn_update'), show: true, disabled: true })
-          setCloseBtnText(t('version_btn_min'))
-          break
-        case 'downloaded':
-          setTitle(t('version_title_update'))
-          setTip('')
-          if (ignoreBtnConfig.show) ignoreBtnConfig.show = false
-          setConfirmBtn({ text: t('version_btn_update'), show: true, disabled: false })
-          setCloseBtnText(t('version_btn_close'))
-          break
-        case 'checking':
-          setTitle(t('version_title_checking'))
-          setTip('')
-          ignoreBtnConfig.show = false
-          setConfirmBtn({ text: t('version_btn_new'), show: false, disabled: true })
-          setCloseBtnText(t('version_btn_close'))
-          break
-        case 'error':
-          setTitle(t('version_title_failed'))
-          setTip(t('version_tip_failed'))
-          ignoreBtnConfig.show = true
-          ignoreBtnConfig.disabled = false
-          setConfirmBtn({ text: t('version_btn_failed'), show: true, disabled: false })
-          setCloseBtnText(t('version_btn_close'))
-          break
-        // case 'idle':
-        //   break
-        default:
-          setTitle(t('version_title_new'))
-          setTip('')
-          ignoreBtnConfig.show = true
-          ignoreBtnConfig.disabled = false
-          setConfirmBtn({ text: t('version_btn_new'), show: true, disabled: false })
-          // setTip(t('version_btn_new'))
-          setCloseBtnText(t('version_btn_close'))
-          break
-      }
-    }
-    ignoreBtnConfig.text = t(ignoreVersion == versionInfo.newVersion?.version ? 'version_btn_ignore_cancel' : 'version_btn_ignore')
-    setIgnoreBtn(ignoreBtnConfig)
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, versionInfo, ignoreVersion, progress])
-
-  const handleCancel = () => {
+  useBackHandler(useCallback(() => {
     hideModal(componentId)
-  }
-  const handleIgnore = () => {
-    setIgnoreVersion(ignoreVersion != versionInfo.newVersion!.version ? versionInfo.newVersion!.version : null)
-    // handleCancel()
-  }
+    return true
+  }, [componentId]))
 
-  const handleConfirm = () => {
-    if (versionInfo.isLatest || versionInfo.isUnknown) {
-      void checkUpdate()
-    } else if (versionInfo.status == 'downloaded') {
-      void updateApp()
-    } else if (versionInfo.status == 'idle' || versionInfo.status == 'error') {
-      downloadUpdate()
-    }
+  const checking = status == 'checking'
+  const available = checking || isUnknown ? null : newVersion
+  const canIgnore = available && !isLatest && (status == 'idle' || status == 'error')
+  const isAndroid = Platform.OS == 'android'
+  const accent = isAndroid ? theme['c-primary'] : theme['c-button-background']
+  const secondary = { ...styles.btn, backgroundColor: theme['c-button-background'] }
+  let title: string
+  let tip = ''
+  let confirm: { text: string, action: () => void } | undefined
+
+  if (checking) {
+    title = t('version_title_checking')
+  } else if (isUnknown) {
+    title = t('version_title_unknown')
+    tip = t('version_tip_unknown')
+    confirm = { text: t('version_btn_failed'), action: () => { void checkUpdate() } }
+  } else if (isLatest) {
+    title = t('version_title_latest')
+  } else if (status == 'downloading') {
+    title = t('version_title_new')
+    tip = t('version_btn_downloading', {
+      total: sizeFormate(progress.total),
+      current: sizeFormate(progress.current),
+      progress: progress.total ? (progress.current / progress.total * 100).toFixed(2) : '0',
+    })
+  } else if (status == 'downloaded') {
+    title = t('version_title_update')
+    tip = t('version_tip_downloaded')
+    confirm = { text: t('version_btn_update'), action: installUpdate }
+  } else if (status == 'error') {
+    title = t('version_title_failed')
+    tip = t('version_tip_failed')
+    confirm = { text: t('version_btn_failed'), action: downloadUpdate }
+  } else {
+    title = t('version_title_new')
+    confirm = { text: t(isAndroid ? 'version_btn_download' : 'version_btn_new'), action: downloadUpdate }
   }
 
   return (
     <ModalContent>
-      <Content title={title} newVersionInfo={versionInfo.newVersion} />
-      { tip.length ? <Text style={styles.tip} color={theme['c-primary-font']}>{tip}</Text> : null }
+      <Content title={title} newVersionInfo={available} />
+      {!!tip && <Text style={styles.tip} color={theme['c-primary-font']}>{tip}</Text>}
       <View style={styles.btns}>
-        {
-          ignoreBtn.show
-            ? (
-                <Button disabled={ignoreBtn.disabled} style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleIgnore}>
-                  <Text color={theme['c-button-font']}>{ignoreBtn.text}</Text>
-                </Button>
-              )
-            : null
-        }
-        <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleCancel}>
-          <Text color={theme['c-button-font']}>{closeBtnText}</Text>
+        {canIgnore && (
+          <Button accessibilityRole="button" style={secondary} onPress={() => {
+            setIgnoreVersion(ignoreVersion == available.version ? null : available.version)
+          }}>
+            <Text style={styles.action} color={theme['c-button-font']}>{t(ignoreVersion == available.version ? 'version_btn_ignore_cancel' : 'version_btn_ignore')}</Text>
+          </Button>
+        )}
+        <Button accessibilityRole="button" style={secondary} onPress={() => { hideModal(componentId) }}>
+          <Text style={styles.action} color={theme['c-button-font']}>{t(status == 'downloading' ? 'version_btn_min' : 'version_btn_close')}</Text>
         </Button>
-        {
-          confirmBtn.show
-            ? (
-                <Button disabled={confirmBtn.disabled} style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleConfirm}>
-                  <Text color={theme['c-button-font']}>{confirmBtn.text}</Text>
-                </Button>
-              )
-            : null
-        }
+        {confirm && (
+          <Button accessibilityRole="button" style={{ ...styles.btn, backgroundColor: accent }} onPress={confirm.action}>
+            <Text style={styles.action} color={isAndroid ? getContrastTextColor(accent) : theme['c-button-font']}>{confirm.text}</Text>
+          </Button>
+        )}
       </View>
     </ModalContent>
   )
@@ -245,10 +190,14 @@ const styles = createStyle({
     justifyContent: 'center',
     paddingBottom: 15,
     paddingLeft: 15,
-    // paddingRight: 15,
+    flexWrap: 'wrap',
+    rowGap: 8,
   },
   btn: {
     flex: 1,
+    minHeight: 44,
+    minWidth: 76,
+    justifyContent: 'center',
     paddingTop: 10,
     paddingBottom: 10,
     paddingLeft: 10,
@@ -257,6 +206,7 @@ const styles = createStyle({
     borderRadius: 4,
     marginRight: 15,
   },
+  action: { textAlign: 'center' },
 })
 
 export default VersionModal

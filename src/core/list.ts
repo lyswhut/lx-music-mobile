@@ -47,7 +47,7 @@ export const updateUserListPosition = async(position: number, ids: string[]) => 
  * 批量添加歌曲到列表
  */
 export const addListMusics = async(id: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType) => {
-  await global.list_event.list_music_add(id, musicInfos, addMusicLocationType)
+  return global.list_event.list_music_add(id, musicInfos, addMusicLocationType)
 }
 
 /**
@@ -166,9 +166,9 @@ export const setUserList = (lists: LX.List.UserListInfo[]) => {
  * @param id
  * @param list
  */
-export const setTempList = async(id: string, list: LX.Music.MusicInfoOnline[]) => {
+export const setTempList = async(id: string, list: LX.Music.MusicInfo[], name?: string) => {
   await overwriteListMusics(LIST_IDS.TEMP, list)
-  listAction.setTempListMeta({ id })
+  listAction.setTempListMeta({ id, name })
 }
 
 

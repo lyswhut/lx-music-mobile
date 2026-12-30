@@ -1,147 +1,70 @@
-import { useRef, useState, useCallback, useMemo, forwardRef, useImperativeHandle, type Ref } from 'react'
-import { StyleSheet, View, Animated } from 'react-native'
-// import PropTypes from 'prop-types'
-// import { AppColors } from '@/theme'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { Animated, Easing, FlatList, type FlatListProps, Pressable, StyleSheet, View } from 'react-native'
+import Glass from '@/components/common/Glass'
+import { dockWidth } from '@/components/BottomDock'
 import { useTheme } from '@/store/theme/hook'
-import List, { type ItemT, type ListProps, type ListType } from './List'
-// import InsetShadow from 'react-native-inset-shadow'
+import { useReducedMotion } from '@/utils/hooks/useReducedMotion'
 
-export interface SearchTipListProps<T> extends ListProps<T> {
-  onPressBg?: () => void
+export interface SearchTipListProps<T> extends Pick<FlatListProps<T>, 'renderItem' | 'keyExtractor' | 'getItemLayout' | 'horizontal'> {
+  onPressBg: () => void
+  anchor?: 'bottom' | 'top'
+  bottomInset?: number
 }
+
 export interface SearchTipListType<T> {
   setList: (list: T[]) => void
-  setHeight: (height: number) => void
 }
 
-const noop = () => {}
-
-const Component = <T extends ItemT<T>>({ onPressBg = noop, ...props }: SearchTipListProps<T>, ref: Ref<SearchTipListType<T>>) => {
+const Component = <T,>({ onPressBg, anchor, bottomInset, ...props }: SearchTipListProps<T>, ref: Ref<SearchTipListType<T>>) => {
   const theme = useTheme()
-  const translateY = useRef(new Animated.Value(0)).current
-  const scaleY = useRef(new Animated.Value(0)).current
+  const reduced = useReducedMotion()
+  const progress = useRef(new Animated.Value(0)).current
+  const [list, setList] = useState<T[]>([])
   const [visible, setVisible] = useState(false)
-  const [animatePlayed, setAnimatPlayed] = useState(true)
-  const listRef = useRef<ListType<T>>(null)
-  const prevListRef = useRef<T[]>([])
-  const heightRef = useRef(0)
-
   useImperativeHandle(ref, () => ({
-    setList(list) {
-      if (prevListRef.current.length) {
-        if (!list.length) handleHide()
-      } else if (list.length) handleShow()
-      prevListRef.current = list
-      requestAnimationFrame(() => {
-        listRef.current?.setList(list)
-      })
+    setList(items) {
+      if (items.length) setList(items)
+      setVisible(items.length > 0)
     },
-    setHeight(height) {
-      heightRef.current = height
-    },
-  }))
+  }), [])
 
-
-  const handleShow = useCallback(() => {
-    // console.log('handleShow', height, visible)
-    if (!heightRef.current) return
-    setVisible(true)
-    setAnimatPlayed(false)
-    requestAnimationFrame(() => {
-      translateY.setValue(-heightRef.current / 2)
-      scaleY.setValue(0)
-
-      Animated.parallel([
-      // Animated.timing(fade, {
-      //   toValue: 1,
-      //   duration: 300,
-      //   useNativeDriver: true,
-      // }),
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scaleY, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-      ]).start(() => {
-        setAnimatPlayed(true)
-      })
+  useEffect(() => {
+    const animation = Animated.timing(progress, {
+      toValue: visible ? 1 : 0,
+      duration: reduced ? 0 : visible ? 185 : 135,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
     })
-  }, [translateY, scaleY])
+    animation.start(({ finished }) => { if (finished && !visible) setList([]) })
+    return () => { animation.stop() }
+  }, [visible, progress, reduced])
 
-  const handleHide = useCallback(() => {
-    setAnimatPlayed(false)
-    Animated.parallel([
-      // Animated.timing(fade, {
-      //   toValue: 0,
-      //   duration: 200,
-      //   useNativeDriver: true,
-      // }),
-      Animated.timing(translateY, {
-        toValue: -heightRef.current / 2,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.timing(scaleY, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start((finished) => {
-      // console.log(finished)
-      if (!finished) return
-      setVisible(false)
-      setAnimatPlayed(true)
-    })
-  }, [translateY, scaleY])
-
-
-  const component = useMemo(() => (
-    <Animated.View
-      style={{
-        ...styles.anima,
-        transform: [
-          { translateY },
-          { scaleY },
-        ],
-      }}>
-      <View style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}>
-        <List ref={listRef} {...props} />
-      </View>
-      <View style={styles.blank} onTouchStart={onPressBg}></View>
+  if (!list.length) return null
+  return (
+    <Animated.View style={[styles.overlay, anchor == 'bottom' && styles.bottom, { opacity: progress, paddingBottom: bottomInset }]} pointerEvents={visible ? 'auto' : 'none'}>
+      <Pressable style={styles.scrim} onPress={onPressBg} accessible={false} />
+      <Animated.View style={[styles.container, anchor == 'bottom' && styles.docked, props.horizontal && styles.strip, {
+        backgroundColor: anchor ? '#ffffff01' : theme['c-content-background'],
+        transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [anchor == 'bottom' ? 14 : -10, 0] }) }],
+      }]}>
+        {anchor && <Glass radius={23} variant="sheet" live />}
+        <View style={styles.clip}>
+          <FlatList key={props.horizontal ? 'strip' : 'list'} keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} {...props} data={list} />
+        </View>
+      </Animated.View>
     </Animated.View>
-  ), [onPressBg, props, scaleY, theme, translateY])
-
-  return !visible && animatePlayed ? null : component
+  )
 }
 
 export default forwardRef(Component) as
   <T,>(p: SearchTipListProps<T> & { ref?: Ref<SearchTipListType<T>> }) => JSX.Element | null
 
 const styles = StyleSheet.create({
-  anima: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    height: '100%',
-    width: '100%',
-    zIndex: 10,
-  },
-  container: {
-    flex: 0,
-    // flexGrow: 0,
-    // borderBottomWidth: BorderWidths.normal,
-    elevation: 2,
-    maxHeight: '80%',
-  },
-  blank: {
-    flex: 1,
-    flexGrow: 1,
-    // backgroundColor: 'transparent',
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-  },
+  overlay: { ...StyleSheet.absoluteFillObject, zIndex: 10 },
+  bottom: { justifyContent: 'flex-end' },
+  docked: { ...dockWidth, marginHorizontal: 0, marginVertical: 6, maxHeight: '96%' },
+  strip: { marginHorizontal: 18, marginVertical: 2, height: 44, maxHeight: '100%' },
+  scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(17,17,21,0.075)' },
+  container: { maxHeight: '93%', marginHorizontal: 12, marginVertical: 8, borderRadius: 23, elevation: 4, shadowColor: '#47474f' },
+  clip: { flexShrink: 1, borderRadius: 23, overflow: 'hidden' },
 })

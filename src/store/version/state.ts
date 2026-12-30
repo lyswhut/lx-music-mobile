@@ -8,6 +8,7 @@ export interface ProgressInfo {
 export interface VersionInfo {
   version: string
   desc: string
+  apk?: { abi: string, sha256: string }
   history?: LX.VersionInfo[]
 }
 

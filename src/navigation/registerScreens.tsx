@@ -7,6 +7,8 @@ import {
   PlayDetail,
   SonglistDetail,
   Comment,
+  ArtistAlbum,
+  DrivingMode,
   // Setting,
 } from '@/screens'
 import { Provider } from '@/store/Provider'
@@ -16,6 +18,8 @@ import {
   PLAY_DETAIL_SCREEN,
   SONGLIST_DETAIL_SCREEN,
   COMMENT_SCREEN,
+  ARTIST_ALBUM_SCREEN,
+  DRIVING_MODE_SCREEN,
   VERSION_MODAL,
   PACT_MODAL,
   SYNC_MODE_MODAL,
@@ -44,6 +48,8 @@ export default () => {
   Navigation.registerComponent(PLAY_DETAIL_SCREEN, () => WrappedComponent(PlayDetail))
   Navigation.registerComponent(SONGLIST_DETAIL_SCREEN, () => WrappedComponent(SonglistDetail))
   Navigation.registerComponent(COMMENT_SCREEN, () => WrappedComponent(Comment))
+  Navigation.registerComponent(ARTIST_ALBUM_SCREEN, () => WrappedComponent(ArtistAlbum))
+  Navigation.registerComponent(DRIVING_MODE_SCREEN, () => WrappedComponent(DrivingMode))
   Navigation.registerComponent(VERSION_MODAL, () => WrappedComponent(VersionModal))
   Navigation.registerComponent(PACT_MODAL, () => WrappedComponent(PactModal))
   Navigation.registerComponent(SYNC_MODE_MODAL, () => WrappedComponent(SyncModeModal))

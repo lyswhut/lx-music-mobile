@@ -1,9 +1,8 @@
 const defaultSetting: LX.AppSetting = {
-  version: '2.2',
+  version: '2.3',
   'common.isAutoTheme': false,
   'common.langId': null,
   'common.apiSource': '',
-  'common.sourceNameType': 'alias',
   'common.shareType': 'system',
   'common.isAgreePact': false,
   'common.autoHidePlayBar': true,
@@ -14,6 +13,8 @@ const defaultSetting: LX.AppSetting = {
   'common.showExitBtn': true,
   'common.useSystemFileSelector': true,
   'common.alwaysKeepStatusbarHeight': false,
+  'common.glassQuality': 'high',
+  'common.minimalMode': false,
 
   'player.startupAutoPlay': false,
   'player.startupPushPlayDetailScreen': false,
@@ -28,6 +29,15 @@ const defaultSetting: LX.AppSetting = {
   'player.isAutoCleanPlayedList': false,
   'player.isHandleAudioFocus': true,
   'player.isEnableAudioOffload': false,
+  'player.isEnableAudioFade': true,
+  'player.isAutoplay': true,
+  'player.loudnessNorm': true,
+  'player.deviceProfiles': true,
+  'player.autoResumeHeadset': false,
+  'player.autoDrivingMode': false,
+  'player.eqPreset': 'off',
+  'player.eqBands': [0, 0, 0, 0, 0],
+  'player.bassBoost': 0,
   'player.isShowLyricTranslation': false,
   'player.isShowLyricRoma': false,
   'player.isShowNotificationImage': true,
@@ -42,6 +52,8 @@ const defaultSetting: LX.AppSetting = {
   'playDetail.horizontal.style.lrcFontSize': 220,
   'playDetail.isShowLyricProgressSetting': false,
 
+  'lyric.displayMode': 'off',
+  'desktopLyric.preset': 'standard',
   'desktopLyric.enable': false,
   'desktopLyric.isLock': false,
   'desktopLyric.width': 100,
@@ -58,8 +70,8 @@ const defaultSetting: LX.AppSetting = {
   'desktopLyric.style.lyricPlayedColor': 'rgba(7, 197, 86, 1)',
   'desktopLyric.style.lyricShadowColor': 'rgba(0, 0, 0, 0.6)',
 
-  'search.isShowHotSearch': false,
-  'search.isShowHistorySearch': false,
+  'search.isShowHotSearch': true,
+  'search.isShowHistorySearch': true,
 
   'list.isClickPlayList': false,
   'list.isShowSource': true,
@@ -69,23 +81,26 @@ const defaultSetting: LX.AppSetting = {
   'list.addMusicLocationType': 'top',
 
   'download.fileName': '歌名 - 歌手',
+  'download.quality': 'follow',
+  'download.wifiOnly': false,
+  'library.playlistView': 'list',
+
+  'home.autoTimeOrder': false,
+  'home.sectionOrder': ['continue', 'daily', 'timemachine', 'recent', 'featured', 'newReleases'],
+  'home.hiddenSections': ['continue'],
+  'onboarding.tasteCompleted': false,
 
   'sync.enable': false,
 
-  // 'theme.id': 'blue_plus',
-  'theme.id': 'green',
-  'theme.lightId': 'green',
+  'theme.mode': 'system',
+  'theme.accent': 'cover',
+  'theme.oledBlack': false,
+  'theme.id': 'liquid',
+  'theme.lightId': 'liquid',
   'theme.darkId': 'black',
   'theme.hideBgDark': false,
   'theme.dynamicBg': false,
   'theme.fontShadow': false,
-}
-
-
-// 使用新年皮肤
-if (new Date().getMonth() < 2) {
-  defaultSetting['theme.id'] = 'happy_new_year'
-  defaultSetting['desktopLyric.style.lyricPlayedColor'] = 'rgba(255, 18, 34, 1)'
 }
 
 export default defaultSetting

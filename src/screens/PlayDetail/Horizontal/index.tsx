@@ -1,29 +1,27 @@
 import { memo, useEffect } from 'react'
 import { View, AppState } from 'react-native'
 import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
-import StatusBar from '@/components/common/StatusBar'
+import { usePlayerDrag } from '../PlayerSheet'
 import MoreBtn from './MoreBtn'
 
 import Header from './components/Header'
-import { setComponentId } from '@/core/common'
-import { COMPONENT_IDS } from '@/config/constant'
-import PageContent from '@/components/PageContent'
 import commonState, { type InitState as CommonState } from '@/store/common/state'
 
 import Pic from './Pic'
 // import ControlBtn from './ControlBtn'
 import Lyric from './Lyric'
 import Player from './Player'
+import { ArtworkBackdrop } from '../Vertical'
 import { createStyle } from '@/utils/tools'
 import { marginLeftRaw } from './constant'
 import { useStatusbarHeight } from '@/store/common/hook'
 // import MoreBtn from './MoreBtn2'
 
 export default memo(({ componentId }: { componentId: string }) => {
+  const drag = usePlayerDrag()
   const statusBarHeight = useStatusbarHeight()
 
   useEffect(() => {
-    setComponentId(COMPONENT_IDS.playDetail, componentId)
     screenkeepAwake()
     let appstateListener = AppState.addEventListener('change', (state) => {
       switch (state) {
@@ -48,34 +46,36 @@ export default memo(({ componentId }: { componentId: string }) => {
       appstateListener.remove()
       screenUnkeepAwake()
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return (
-    <PageContent>
-      <StatusBar />
+    <View style={styles.root}>
+      <ArtworkBackdrop />
       <View style={{ ...styles.container, paddingTop: statusBarHeight }}>
-        <View style={styles.left}>
-          <Header />
-          <View style={styles.leftContent}>
-            <MoreBtn />
-            <Pic componentId={componentId} />
-          </View>
-          <Player />
-          {/* <View style={styles.controlBtn} nativeID="pageIndicator">
-            <MoreBtn />
-            <ControlBtn />
-          </View> */}
+      <View style={styles.left} {...drag}>
+        <Header />
+        <View style={styles.leftContent}>
+          <MoreBtn />
+          <Pic componentId={componentId} />
         </View>
-        <View style={styles.right}>
-          <Lyric />
-        </View>
+        <Player />
+        {/* <View style={styles.controlBtn} nativeID="pageIndicator">
+          <MoreBtn />
+          <ControlBtn />
+        </View> */}
       </View>
-    </PageContent>
+      <View style={styles.right}>
+        <Lyric />
+      </View>
+    </View>
+    </View>
   )
 })
 
 const styles = createStyle({
+  root: {
+    flex: 1,
+  },
   container: {
     flex: 1,
     flexDirection: 'row',

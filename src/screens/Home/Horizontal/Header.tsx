@@ -1,140 +1,44 @@
-import { View } from 'react-native'
-// import Button from '@/components/common/Button'
-// import { navigations } from '@/navigation'
-// import { BorderWidths } from '@/theme'
-import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
-import { useI18n } from '@/lang'
-import { createStyle } from '@/utils/tools'
+import { useContext } from 'react'
+import { SelectionBack } from '@/components/OnlineList/MultipleModeBar'
+import { StyleSheet, View } from 'react-native'
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons'
+import SpringPressable from '@/components/common/SpringPressable'
+import LibraryActions from '../Views/LibraryActions'
 import Text from '@/components/common/Text'
-import StatusBar from '@/components/common/StatusBar'
-import { useSettingValue } from '@/store/setting/hook'
-import { scaleSizeH } from '@/utils/pixelRatio'
-import { HEADER_HEIGHT as _HEADER_HEIGHT } from '@/config/constant'
-import { type InitState as CommonState } from '@/store/common/state'
-import SearchTypeSelector from '@/screens/Home/Views/Search/SearchTypeSelector'
+import { homeTabId } from '@/config/constant'
+import { setNavActiveId } from '@/core/common'
+import { useI18n } from '@/lang'
+import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
+import { useTheme } from '@/store/theme/hook'
 
-const headerComponents: Partial<Record<CommonState['navActiveId'], React.ReactNode>> = {
-  nav_search: <SearchTypeSelector />,
-}
-
-const HEADER_HEIGHT = _HEADER_HEIGHT * 0.8
-
-
-// const LeftTitle = () => {
-//   const id = useNavActiveId()
-//   const t = useI18n()
-
-//   return <Text style={styles.leftTitle} size={18}>{t(id)}</Text>
-// }
-const LeftHeader = () => {
-  const id = useNavActiveId()
+export default () => {
   const t = useI18n()
-  const statusBarHeight = useStatusbarHeight()
-
+  const id = useNavActiveId()
+  const headerBack = useContext(SelectionBack)
+  const top = useStatusbarHeight()
+  const theme = useTheme()
+  if (id == 'nav_search') return <View style={{ height: top }} />
   return (
-    <View style={{
-      ...styles.container,
-      height: scaleSizeH(HEADER_HEIGHT) + statusBarHeight,
-      paddingTop: statusBarHeight,
-    }}>
-      <View style={styles.left}>
-        <Text style={styles.leftTitle} size={18}>{t(id)}</Text>
-      </View>
-      {headerComponents[id] ?? null}
-
-      {/* <TouchableOpacity style={styles.btn} onPress={openSetting}>
-        <Icon style={{ ...styles.btnText, color: theme['c-font'] }} name="setting" size={styles.btnText.fontSize} />
-      </TouchableOpacity> */}
+    <View style={[styles.header, { marginTop: top }]}>
+      {homeTabId(id) != id && <SpringPressable accessibilityRole="button" accessibilityLabel={t('back')}
+        contentStyle={styles.button} onPress={() => {
+          if (headerBack?.current) headerBack.current()
+          else setNavActiveId('nav_library')
+        }}>
+        <MaterialIcons name="chevron-left" size={27} color={theme['c-primary']} />
+      </SpringPressable>}
+      <Text numberOfLines={1} size={23} style={styles.title}>{t(id)}</Text>
+      {id == 'nav_today' && <SpringPressable accessibilityRole="button" accessibilityLabel={t('home_refresh')}
+        contentStyle={styles.button} onPress={() => { global.app_event.refreshHome() }}>
+        <MaterialIcons name="refresh" size={22} color={theme['c-font']} />
+      </SpringPressable>}
+      {id == 'nav_library' && <LibraryActions />}
     </View>
   )
 }
 
-
-// const RightTitle = () => {
-//   const id = useNavActiveId()
-//   const t = useI18n()
-
-//   return <Text style={styles.rightTitle} size={18}>{t(id)}</Text>
-// }
-const RightHeader = () => {
-  const t = useI18n()
-  const id = useNavActiveId()
-  const statusBarHeight = useStatusbarHeight()
-
-  return (
-    <View style={{
-      ...styles.container,
-      height: scaleSizeH(HEADER_HEIGHT) + statusBarHeight,
-      paddingTop: statusBarHeight,
-    }}>
-      <View style={styles.left}>
-        <Text style={styles.rightTitle} size={18}>{t(id)}</Text>
-      </View>
-      {headerComponents[id] ?? null}
-      {/* <TouchableOpacity style={styles.btn} onPress={openSetting}>
-        <Icon style={{ ...styles.btnText, color: theme['c-font'] }} name="setting" size={styles.btnText.fontSize} />
-      </TouchableOpacity> */}
-    </View>
-  )
-}
-
-const Header = () => {
-  const drawerLayoutPosition = useSettingValue('common.drawerLayoutPosition')
-
-  return (
-    <>
-      <StatusBar />
-      {
-        drawerLayoutPosition == 'left'
-          ? <LeftHeader />
-          : <RightHeader />
-      }
-
-    </>
-  )
-}
-
-
-const styles = createStyle({
-  container: {
-    // width: '100%',
-    paddingRight: 5,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-    zIndex: 10,
-  },
-  left: {
-    flex: 1,
-    flexDirection: 'row',
-    paddingLeft: 5,
-    alignItems: 'center',
-    height: '100%',
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-  },
-  btn: {
-    // flex: 1,
-    width: HEADER_HEIGHT,
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: '100%',
-  },
-  titleBtn: {
-    flex: 1,
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-    height: '100%',
-    justifyContent: 'center',
-  },
-  leftTitle: {
-    paddingLeft: 10,
-    paddingRight: 16,
-  },
-  rightTitle: {
-    paddingLeft: 16,
-    paddingRight: 16,
-  },
+const styles = StyleSheet.create({
+  header: { minHeight: 50, gap: 8, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
+  title: { flex: 1, fontWeight: '700' },
+  button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 })
-
-export default Header

@@ -1,14 +1,14 @@
+import { useDockInset } from '@/components/BottomDock'
 import { forwardRef, useImperativeHandle, useState } from 'react'
 import { View, ScrollView } from 'react-native'
 
 import { createStyle } from '@/utils/tools'
-import { type Position } from './ListMenu'
 import ListItem, { type ListItemProps } from './ListItem'
 import { type BoardItem } from '@/store/leaderboard/state'
 
 export interface ListProps {
   onBoundChange: (listId: string) => void
-  onShowMenu: (info: { listId: string, name: string, index: number }, position: Position) => void
+  onShowMenu: (info: { listId: string, name: string, index: number }) => void
 }
 export interface ListType {
   setList: (list: BoardItem[], activeId: string) => void
@@ -16,6 +16,7 @@ export interface ListType {
 }
 
 export default forwardRef<ListType, ListProps>(({ onBoundChange, onShowMenu }, ref) => {
+  const inset = useDockInset()
   const [activeId, setActiveId] = useState('')
   const [longPressIndex, setLongPressIndex] = useState(-1)
   const [list, setList] = useState<BoardItem[]>([])
@@ -35,13 +36,13 @@ export default forwardRef<ListType, ListProps>(({ onBoundChange, onShowMenu }, r
     onBoundChange(item.id)
   }
 
-  const handleShowMenu: ListItemProps['onShowMenu'] = (listId, name, index, position: Position) => {
+  const handleShowMenu: ListItemProps['onShowMenu'] = (listId, name, index) => {
     setLongPressIndex(index)
-    onShowMenu({ listId, name, index }, position)
+    onShowMenu({ listId, name, index })
   }
 
   return (
-    <ScrollView style={styles.scrollView} keyboardShouldPersistTaps={'always'}>
+    <ScrollView contentContainerStyle={{ paddingBottom: inset }} style={styles.scrollView} keyboardShouldPersistTaps={'always'}>
       <View>
         {
           list.map((item, index) => {
@@ -69,4 +70,3 @@ const styles = createStyle({
     flexShrink: 1,
   },
 })
-

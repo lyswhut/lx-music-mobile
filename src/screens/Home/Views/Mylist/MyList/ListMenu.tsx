@@ -1,9 +1,8 @@
 import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import { useI18n } from '@/lang'
-import Menu, { type Menus, type MenuType, type Position } from '@/components/common/Menu'
+import Menu, { type Menus } from '@/components/common/Menu'
 import { LIST_IDS } from '@/config/constant'
 import musicSdk from '@/utils/musicSdk'
-import { scaleSizeW } from '@/utils/pixelRatio'
 import listState from '@/store/list/state'
 
 export interface SelectInfo {
@@ -14,8 +13,6 @@ export interface SelectInfo {
   // single: boolean
 }
 const initSelectInfo = {}
-
-const menuItemWidth = scaleSizeW(110)
 
 
 export interface ListMenuProps {
@@ -30,11 +27,7 @@ export interface ListMenuProps {
   onRemove: (listInfo: LX.List.UserListInfo) => void
 }
 export interface ListMenuType {
-  show: (selectInfo: SelectInfo, position: Position) => void
-}
-
-export type {
-  Position,
+  show: (selectInfo: SelectInfo) => void
 }
 
 export default forwardRef<ListMenuType, ListMenuProps>(({
@@ -49,22 +42,15 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
   onRemove,
 }, ref) => {
   const t = useI18n()
-  const menuRef = useRef<MenuType>(null)
   const selectInfoRef = useRef<SelectInfo>(initSelectInfo as SelectInfo)
   const [menus, setMenus] = useState<Menus>([])
   const [visible, setVisible] = useState(false)
 
   useImperativeHandle(ref, () => ({
-    show(selectInfo, position) {
+    show(selectInfo) {
       selectInfoRef.current = selectInfo
       handleSetMenu(selectInfo.listInfo)
-      if (visible) menuRef.current?.show(position)
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          menuRef.current?.show(position)
-        })
-      }
+      setVisible(true)
     },
   }))
 
@@ -75,7 +61,6 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
     let local_file = !listState.fetchingListStatus[listInfo.id]
     let userList: LX.List.UserListInfo
     switch (listInfo.id) {
-      case LIST_IDS.DEFAULT:
       case LIST_IDS.LOVE:
         break
       default:
@@ -88,7 +73,7 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
 
     setMenus([
       { action: 'new', label: t('list_create') },
-      { action: 'rename', disabled: !rename, label: t('list_rename') },
+      { action: 'rename', disabled: !rename, label: t('library_edit') },
       { action: 'sort', label: t('list_sort') },
       { action: 'duplicateMusic', label: t('lists__duplicate') },
       { action: 'local_file', disabled: !local_file, label: t('list_select_local_file') },
@@ -104,7 +89,7 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
     const selectInfo = selectInfoRef.current
     switch (action) {
       case 'new':
-        onNew(Math.max(selectInfo.index - 1, 0))
+        onNew(selectInfo.index)
         break
       case 'rename':
         onRename(selectInfo.listInfo as LX.List.UserListInfo)
@@ -139,14 +124,7 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
     }
   }
 
-  return (
-    visible
-      ? <Menu
-          ref={menuRef}
-          menus={menus}
-          onPress={handleMenuPress}
-          width={menuItemWidth}
-        />
-      : null
-  )
+  return visible
+    ? <Menu title={selectInfoRef.current.listInfo.name} menus={menus} onPress={handleMenuPress} onHide={() => { setVisible(false) }} />
+    : null
 })

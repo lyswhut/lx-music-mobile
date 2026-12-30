@@ -1,6 +1,8 @@
 import { addListMusics, removeListMusics, updateListMusicPosition, updateListMusics } from '@/core/list'
 import { playList, playListById, playNext } from '@/core/player/player'
 import { addTempPlayList } from '@/core/player/tempPlayList'
+import { showUndoSnackbar } from '@/core/undo'
+import listState from '@/store/list/state'
 import settingState from '@/store/setting/state'
 import { similar, sortInsert, toOldMusicInfo } from '@/utils'
 import { confirmDialog, openUrl, shareMusic, toast } from '@/utils/tools'
@@ -16,6 +18,10 @@ import { clearMusicUrlByMusic } from '@/utils/data'
 export const handlePlay = (listId: SelectInfo['listId'], index: SelectInfo['index']) => {
   void playList(listId, index)
 }
+export const handlePlayNext = (song: LX.Music.MusicInfo) => {
+  addTempPlayList([{ listId: listState.activeListId, musicInfo: song, isTop: true }])
+  toast(`${global.i18n.t('swipe_play_next')} · ${song.name}`)
+}
 export const handlePlayLater = (listId: SelectInfo['listId'], musicInfo: SelectInfo['musicInfo'], selectedList: SelectInfo['selectedList'], onCancelSelect: () => void) => {
   if (selectedList.length) {
     addTempPlayList(selectedList.map(s => ({ listId, musicInfo: s })))
@@ -26,18 +32,25 @@ export const handlePlayLater = (listId: SelectInfo['listId'], musicInfo: SelectI
 }
 
 export const handleRemove = (listId: SelectInfo['listId'], musicInfo: SelectInfo['musicInfo'], selectedList: SelectInfo['selectedList'], onCancelSelect: () => void) => {
-  if (selectedList.length) {
-    void confirmDialog({
-      message: global.i18n.t('list_remove_music_multi_tip', { num: selectedList.length }),
-      confirmButtonText: global.i18n.t('list_remove_tip_button'),
-    }).then(isRemove => {
-      if (!isRemove) return
-      void removeListMusics(listId, selectedList.map(s => s.id))
-      onCancelSelect()
+  const ids = new Set((selectedList.length ? selectedList : [musicInfo]).map(song => song.id))
+  // Search results can be ranked differently from the underlying playlist.
+  const removed: Array<{ index: number, song: LX.Music.MusicInfo }> = []
+  getListMusicSync(listId).forEach((song, index) => {
+    if (ids.has(song.id)) removed.push({ index, song })
+  })
+  void removeListMusics(listId, [...ids]).then(() => {
+    if (selectedList.length) onCancelSelect()
+    showUndoSnackbar({
+      message: global.i18n.t('undo_removed_tracks', { count: removed.length }),
+      duration: 5000,
+      onUndo: async() => {
+        await addListMusics(listId, removed.map(item => item.song), 'bottom')
+        const order = getListMusicSync(listId).filter(song => !ids.has(song.id)).map(song => song.id)
+        for (const { index, song } of removed) order.splice(index, 0, song.id)
+        await updateListMusicPosition(listId, 0, order)
+      },
     })
-  } else {
-    void removeListMusics(listId, [musicInfo.id])
-  }
+  })
 }
 
 export const handleUpdateMusicPosition = (position: number, listId: SelectInfo['listId'], musicInfo: SelectInfo['musicInfo'], selectedList: SelectInfo['selectedList'], onCancelSelect: () => void) => {

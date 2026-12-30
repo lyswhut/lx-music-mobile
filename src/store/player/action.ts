@@ -1,4 +1,4 @@
-import { arrPush, arrUnshift, formatPlayTime2 } from '@/utils'
+import { formatPlayTime2 } from '@/utils'
 import state from './state'
 
 type PlayerMusicInfoKeys = keyof LX.Player.MusicInfo
@@ -12,6 +12,7 @@ export default {
     global.state_event.playInfoChanged({ ...state.playInfo })
   },
   setPlayListId(playerListId: string | null) {
+    state.queueTracks = null
     state.playInfo.playerListId = playerListId
 
     global.state_event.playInfoChanged({ ...state.playInfo })
@@ -19,6 +20,10 @@ export default {
   setPlayMusicInfo(listId: string | null, musicInfo: LX.Download.ListItem | LX.Music.MusicInfo | null, isTempPlay: boolean = false) {
     state.playMusicInfo = { listId, musicInfo, isTempPlay }
 
+    global.state_event.playMusicInfoChanged(state.playMusicInfo)
+  },
+  setTrackQuality(quality: typeof state.playMusicInfo.quality) {
+    state.playMusicInfo = { ...state.playMusicInfo, quality }
     global.state_event.playMusicInfoChanged(state.playMusicInfo)
   },
   setMusicInfo(_musicInfo: Partial<LX.Player.MusicInfo>) {
@@ -34,6 +39,7 @@ export default {
   },
   setIsPlay(isPlay: boolean) {
     state.isPlay = isPlay
+    if (isPlay) state.hasPlayed = true
 
     global.state_event.playStateChanged(isPlay)
   },
@@ -80,29 +86,19 @@ export default {
 
     global.state_event.playPlayedListChanged({ ...state.playedList })
   },
-  addTempPlayList(list: LX.Player.TempPlayListItem[]) {
-    const topList: Array<{ listId: string | null, musicInfo: LX.Music.MusicInfo | LX.Download.ListItem }> = []
-    const bottomList = list.filter(({ isTop, ...musicInfo }) => {
-      if (isTop) {
-        topList.push(musicInfo)
-        return false
-      }
-      return true
-    })
-    if (topList.length) arrUnshift(state.tempPlayList, topList.map(({ musicInfo, listId }) => ({ musicInfo, listId, isTempPlay: true })))
-    if (bottomList.length) arrPush(state.tempPlayList, bottomList.map(({ musicInfo, listId }) => ({ musicInfo, listId, isTempPlay: true })))
-
-    global.state_event.playTempPlayListChanged({ ...state.tempPlayList })
+  setTempPlayList(list: LX.Player.PlayMusicInfo[]) {
+    state.tempPlayList = list
+    global.state_event.playTempPlayListChanged([...list])
   },
   removeTempPlayList(index: number) {
     state.tempPlayList.splice(index, 1)
 
-    global.state_event.playTempPlayListChanged({ ...state.tempPlayList })
+    global.state_event.playTempPlayListChanged([...state.tempPlayList])
   },
   clearTempPlayeList() {
     state.tempPlayList = []
 
-    global.state_event.playTempPlayListChanged({ ...state.tempPlayList })
+    global.state_event.playTempPlayListChanged([...state.tempPlayList])
   },
   setLoadErrorPicUrl(url: string) {
     state.loadErrorPicUrl = url

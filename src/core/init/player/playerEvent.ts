@@ -1,4 +1,4 @@
-import { playNext, setMusicUrl } from '@/core/player/player'
+import { handleIkunPlaying, retryIkunSource, watchIkunBuffering, isSwitchPlaybackActive, playNext, restoreTrackQuality, setMusicUrl } from '@/core/player/player'
 import { setStatusText } from '@/core/player/playStatus'
 import { getPosition, isEmpty, setStop } from '@/plugins/player'
 import { isActive } from '@/utils/tools'
@@ -16,7 +16,11 @@ export default () => {
   const startLoadingTimeout = () => {
     // console.log('start load timeout')
     clearLoadingTimeout()
+    const switching = isSwitchPlaybackActive()
     loadingTimeout = BackgroundTimer.setTimeout(() => {
+      loadingTimeout = null
+      if (switching && !isSwitchPlaybackActive()) return
+      if (restoreTrackQuality()) return
       // if (global.lx.isPlayedStop) {
       //   prevTimeoutId = null
       //   setStatusText('')
@@ -31,7 +35,7 @@ export default () => {
         prevTimeoutId = playerState.musicInfo.id
         if (playerState.playMusicInfo.musicInfo) setMusicUrl(playerState.playMusicInfo.musicInfo, true)
       }
-    }, 25000)
+    }, switching ? 15000 : 25000)
   }
   const clearLoadingTimeout = () => {
     if (!loadingTimeout) return
@@ -59,7 +63,8 @@ export default () => {
 
   const handleLoadstart = () => {
     console.log('handleLoadstart', playerState.isPlay)
-    if (global.lx.isPlayedStop || !playerState.isPlay) return
+    if (watchIkunBuffering()) return
+    if (global.lx.isPlayedStop || (!playerState.isPlay && !isSwitchPlaybackActive())) return
     startLoadingTimeout()
     setStatusText(global.i18n.t('player__loading'))
   }
@@ -73,6 +78,7 @@ export default () => {
   // }
 
   const handlePlaying = () => {
+    handleIkunPlaying()
     setStatusText('')
     clearLoadingTimeout()
   }
@@ -83,6 +89,7 @@ export default () => {
   }
 
   const handleWating = () => {
+    if (!watchIkunBuffering() && isSwitchPlaybackActive() && !loadingTimeout) startLoadingTimeout()
     setStatusText(global.i18n.t('player__buffering'))
   }
 
@@ -90,6 +97,7 @@ export default () => {
     if (!playerState.musicInfo.id) return
     clearLoadingTimeout()
     if (global.lx.isPlayedStop) return
+    if (retryIkunSource() || restoreTrackQuality()) return
     if (playerState.playMusicInfo.musicInfo && retryNum < 2) { // 若音频URL无效则尝试刷新2次URL
       let musicInfo = playerState.playMusicInfo.musicInfo
       void getPosition().then((position) => {

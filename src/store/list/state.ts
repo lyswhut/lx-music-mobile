@@ -13,6 +13,7 @@ export interface InitState {
 
   tempListMeta: {
     id: string
+    name?: string
   }
 
   fetchingListStatus: Record<string, boolean>

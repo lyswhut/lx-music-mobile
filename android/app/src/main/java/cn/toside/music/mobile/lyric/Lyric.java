@@ -21,6 +21,7 @@ public class Lyric extends LyricPlayer {
   LyricView lyricView = null;
   LyricEvent lyricEvent = null;
   ReactApplicationContext reactAppContext;
+  private BroadcastReceiver screenOnOffReceiver;
 
   boolean isRunPlayer = false;
   // String lastText = "LX Music ^-^";
@@ -50,7 +51,7 @@ public class Lyric extends LyricPlayer {
     theFilter.addAction(Intent.ACTION_SCREEN_ON);
     theFilter.addAction(Intent.ACTION_SCREEN_OFF);
 
-    BroadcastReceiver screenOnOffReceiver = new BroadcastReceiver() {
+    screenOnOffReceiver = new BroadcastReceiver() {
       @Override
       public void onReceive(Context context, Intent intent) {
         String strAction = intent.getAction();
@@ -69,6 +70,12 @@ public class Lyric extends LyricPlayer {
     };
 
     reactAppContext.registerReceiver(screenOnOffReceiver, theFilter);
+  }
+
+  void release() {
+    reactAppContext.unregisterReceiver(screenOnOffReceiver);
+    hideDesktopLyric();
+    pause();
   }
 
   // private void checkA2DPConnection(Context context) {
@@ -163,17 +170,22 @@ public class Lyric extends LyricPlayer {
   }
 
   public void showDesktopLyric(Bundle options, Promise promise) {
-    if (isShowLyricView) return;
+    if (isShowLyricView) {
+      promise.resolve(null);
+      return;
+    }
     if (lyricEvent == null) lyricEvent = new LyricEvent(reactAppContext);
-    isShowLyricView = true;
     if (lyricView == null) lyricView = new LyricView(reactAppContext, lyricEvent);
     try {
       lyricView.showLyricView(options);
     } catch (Exception e) {
+      lyricView.destroy();
+      lyricView = null;
       promise.reject(e);
-      Log.e("Lyric", e.getMessage());
+      Log.e("Lyric", "Cannot show desktop lyric", e);
       return;
     }
+    isShowLyricView = true;
     isRunPlayer = true;
     promise.resolve(null);
   }

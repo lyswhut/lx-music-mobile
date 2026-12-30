@@ -1,160 +1,150 @@
-import { memo, useRef } from 'react'
-import { View, TouchableOpacity } from 'react-native'
+import { memo } from 'react'
+import { SelectionMark } from '@/components/OnlineList/MultipleModeBar'
+import { useTrackActions } from '@/components/OnlineList/listAction'
+import useQualityTag from '@/components/OnlineList/useQualityTag'
+import { StyleSheet, View, TouchableOpacity } from 'react-native'
 import { LIST_ITEM_HEIGHT } from '@/config/constant'
-// import { BorderWidths } from '@/theme'
-import { Icon } from '@/components/common/Icon'
-import { createStyle, type RowInfo } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
-import { useAssertApiSupport } from '@/store/common/hook'
+import FavoriteButton from '@/components/FavoriteButton'
+import AppIcon from '@/components/common/AppIcon'
+import Badge from '@/components/common/Badge'
+import { useGlassColors } from '@/components/common/Glass'
+import Image from '@/components/common/Image'
+import PlayingIndicator from '@/components/common/PlayingIndicator'
+import SwipeableTrackRow from '@/components/common/SwipeableTrackRow'
+import { coverUrl } from '@/utils/cover'
+import { type RowInfo } from '@/utils/tools'
+import { useIsPlay } from '@/store/player/hook'
+import { useI18n } from '@/lang'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import Text from '@/components/common/Text'
-import Badge from '@/components/common/Badge'
 
-export const ITEM_HEIGHT = scaleSizeH(LIST_ITEM_HEIGHT)
+export const ITEM_HEIGHT = Math.max(68, scaleSizeH(LIST_ITEM_HEIGHT + 14))
 
+const TrackIndicator = ({ color }: { color: string }) => {
+  const isPlay = useIsPlay()
+  return <PlayingIndicator playing={isPlay} color={color} size={16} />
+}
 
-export default memo(({ item, index, activeIndex, onPress, onShowMenu, onLongPress, selectedList, rowInfo, isShowAlbumName, isShowInterval }: {
+const ActiveCoverIndicator = memo(() => {
+  const isPlay = useIsPlay()
+  return (
+    <View pointerEvents="none" style={styles.playingOverlay}>
+      <PlayingIndicator playing={isPlay} size={15} />
+    </View>
+  )
+})
+
+const QualityBadge = ({ item }: { item: LX.Music.MusicInfoOnline }) => {
+  const { type, text } = useQualityTag(item)
+  return type ? <View style={styles.badge}><Badge type={type}>{text}</Badge></View> : null
+}
+
+export default memo(({ item, index, activeIndex, onPress, onShowMenu, onLongPress, onPlayLater, onAdd, onRemove, offline, checked, rowInfo, isShowAlbumName, isShowInterval }: {
   item: LX.Music.MusicInfo
   index: number
   activeIndex: number
   onPress: (item: LX.Music.MusicInfo, index: number) => void
   onLongPress: (item: LX.Music.MusicInfo, index: number) => void
-  onShowMenu: (item: LX.Music.MusicInfo, index: number, position: { x: number, y: number, w: number, h: number }) => void
-  selectedList: LX.Music.MusicInfo[]
+  onShowMenu: (item: LX.Music.MusicInfo, index: number) => void
+  onPlayLater: (item: LX.Music.MusicInfo) => void
+  onAdd: (songs: LX.Music.MusicInfo[]) => void
+  onRemove: (item: LX.Music.MusicInfo) => void
+  offline: boolean
+  checked?: boolean
   rowInfo: RowInfo
   isShowAlbumName: boolean
   isShowInterval: boolean
 }) => {
-  const theme = useTheme()
+  const { theme, radii, divider } = useGlassColors()
+  const t = useI18n()
 
-  const isSelected = selectedList.includes(item)
-  // console.log(item.name, selectedList, selectedList.includes(item))
-  const isSupported = useAssertApiSupport(item.source)
-  const moreButtonRef = useRef<TouchableOpacity>(null)
-  const handleShowMenu = () => {
-    if (moreButtonRef.current?.measure) {
-      moreButtonRef.current.measure((fx, fy, width, height, px, py) => {
-        // console.log(fx, fy, width, height, px, py)
-        onShowMenu(item, index, { x: Math.ceil(px), y: Math.ceil(py), w: Math.ceil(width), h: Math.ceil(height) })
-      })
-    }
-  }
+  const selecting = checked != null
   const active = activeIndex == index
+  const select = () => { onLongPress(item, index) }
+  const playNext = () => { onPlayLater(item) }
+  const remove = () => { onRemove(item) }
+  const { preview, accessibilityActions, onAccessibilityAction } = useTrackActions(item, {
+    playNext, select, remove, add: () => { onAdd([item]) },
+  })
 
-  const singer = `${item.singer}${isShowAlbumName && item.meta.albumName ? ` · ${item.meta.albumName}` : ''}`
+  const singer = [item.singer, isShowAlbumName && item.meta.albumName].filter(Boolean).join(' · ')
 
-  return (
-    <View style={{ ...styles.listItem, width: rowInfo.rowWidth, height: ITEM_HEIGHT, backgroundColor: isSelected ? theme['c-primary-background-hover'] : 'rgba(0,0,0,0)', opacity: isSupported ? 1 : 0.5 }}>
-      <TouchableOpacity style={styles.listItemLeft} onPress={() => { onPress(item, index) }} onLongPress={() => { onLongPress(item, index) }}>
-        {
-          active
-            ? <Icon style={styles.sn} name="play-outline" size={13} color={theme['c-primary-font']} />
-            : <Text style={styles.sn} size={13} color={theme['c-300']}>{index + 1}</Text>
-        }
+  const row = (
+    <View style={[styles.listItem, checked && { backgroundColor: theme['c-primary-background-hover'] }]}>
+      <View style={[styles.divider, { backgroundColor: divider }]} />
+      <TouchableOpacity style={styles.listItemLeft} accessibilityRole={selecting ? 'checkbox' : 'button'}
+        accessibilityState={selecting ? { checked } : undefined}
+        accessibilityActions={selecting ? undefined : accessibilityActions}
+        onAccessibilityAction={selecting ? undefined : onAccessibilityAction}
+        onPress={() => { onPress(item, index) }} onLongPress={selecting ? select : preview}>
+        {item.meta.picUrl
+          ? <View style={[styles.cover, { borderRadius: radii.art }]}>
+              <Image url={coverUrl(item.meta.picUrl, 220)} style={StyleSheet.absoluteFill} />
+              {active && <ActiveCoverIndicator />}
+            </View>
+          : <View style={styles.number}>
+              {active
+                ? <TrackIndicator color={theme['c-primary']} />
+                : <Text size={15} color={theme['c-700']}>{index + 1}</Text>}
+            </View>}
         <View style={styles.itemInfo}>
-          {/* <View style={styles.listItemTitle}> */}
-          <Text color={active ? theme['c-primary-font'] : theme['c-font']} numberOfLines={1}>{item.name}</Text>
-          {/* </View> */}
-          <View style={styles.listItemSingle}>
-            <Badge>{item.source.toUpperCase()}</Badge>
-            <Text style={styles.listItemSingleText} size={11} color={active ? theme['c-primary-alpha-200'] : theme['c-500']} numberOfLines={1}>
-              {singer}
-            </Text>
+          <View style={styles.line}>
+            <Text size={17} style={styles.name} color={active ? theme['c-primary'] : theme['c-font']} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{item.name}</Text>
+            {offline && <View style={styles.badge}><Badge type="offline">{t('badge_offline')}</Badge></View>}
+          </View>
+          <View style={styles.line}>
+            {item.source != 'local' && <QualityBadge item={item} />}
+            <Text size={14} style={styles.subtitle} color={theme['c-700']} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{singer}</Text>
           </View>
         </View>
-        {
-          isShowInterval ? (
-            <Text size={12} color={active ? theme['c-primary-alpha-400'] : theme['c-250']} numberOfLines={1}>{item.interval}</Text>
-          ) : null
-        }
+        {isShowInterval && <Text style={styles.interval} size={12} color={theme['c-700']} numberOfLines={1}>{item.interval}</Text>}
+        {selecting && <SelectionMark checked={checked} />}
       </TouchableOpacity>
-      {/* <View style={styles.listItemRight}> */}
-      <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.moreButton}>
-        <Icon name="dots-vertical" style={{ color: theme['c-350'] }} size={12} />
-      </TouchableOpacity>
-      {/* </View> */}
+      {!selecting && <FavoriteButton song={item} />}
+      {!selecting && <TouchableOpacity accessibilityLabel={t('list_selection_more')} accessibilityRole="button" onPress={() => { onShowMenu(item, index) }} style={styles.moreButton}>
+        <AppIcon name="more" size={24} color={theme['c-font']} />
+      </TouchableOpacity>}
+    </View>
+  )
+
+  return (
+    <View style={{ width: rowInfo.rowWidth }}>
+      <SwipeableTrackRow enabled={!selecting} onSwipeRight={playNext} onSwipeLeft={remove} leftTone="danger">
+        {row}
+      </SwipeableTrackRow>
     </View>
   )
 }, (prevProps, nextProps) => {
   return !!(prevProps.item === nextProps.item &&
     prevProps.index === nextProps.index &&
+    prevProps.offline === nextProps.offline &&
     prevProps.isShowAlbumName === nextProps.isShowAlbumName &&
     prevProps.isShowInterval === nextProps.isShowInterval &&
     prevProps.activeIndex != nextProps.index &&
     nextProps.activeIndex != nextProps.index &&
-    nextProps.selectedList.includes(nextProps.item) == prevProps.selectedList.includes(nextProps.item)
+    nextProps.checked === prevProps.checked &&
+    (nextProps.checked == null || nextProps.onLongPress === prevProps.onLongPress)
   )
 })
 
 
-const styles = createStyle({
-  listItem: {
-    // width: '50%',
-    flexDirection: 'row',
-    flexWrap: 'nowrap',
-    // paddingLeft: 10,
-    paddingRight: 2,
+const styles = StyleSheet.create({
+  listItem: { flexDirection: 'row', alignItems: 'center', height: ITEM_HEIGHT },
+  divider: { position: 'absolute', bottom: 0, left: 82, right: 20, height: StyleSheet.hairlineWidth },
+  listItemLeft: { alignSelf: 'stretch', flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', marginLeft: 20, gap: 12 },
+  cover: { width: 50, height: 50, overflow: 'hidden' },
+  playingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(12, 12, 18, 0.48)',
     alignItems: 'center',
-    // borderBottomWidth: BorderWidths.normal,
-  },
-  listItemLeft: {
-    flex: 1,
-    flexGrow: 1,
-    flexShrink: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  sn: {
-    width: 38,
-    // fontSize: 12,
-    textAlign: 'center',
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-    paddingLeft: 3,
-    paddingRight: 3,
-  },
-  itemInfo: {
-    flexGrow: 1,
-    flexShrink: 1,
-    // paddingTop: 10,
-    // paddingBottom: 10,
-    paddingRight: 2,
-  },
-  // listItemTitle: {
-  //   flexGrow: 0,
-  //   flexShrink: 1,
-  // },
-  listItemSingle: {
-    paddingTop: 3,
-    flexDirection: 'row',
-    // alignItems: 'flex-end',
-  },
-  listItemSingleText: {
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-    flexGrow: 0,
-    flexShrink: 1,
-    fontWeight: '300',
-    // fontSize: 15,
-  },
-  // listItemBadge: {
-  //   // fontSize: 10,
-  //   paddingLeft: 5,
-  //   paddingTop: 2,
-  //   alignSelf: 'flex-start',
-  // },
-  listItemRight: {
-    flexGrow: 0,
-    flexShrink: 0,
-    flexBasis: 'auto',
     justifyContent: 'center',
   },
-
-  moreButton: {
-    height: '80%',
-    paddingLeft: 16,
-    paddingRight: 16,
-    // paddingTop: 10,
-    // paddingBottom: 10,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-    justifyContent: 'center',
-  },
+  number: { width: 50, alignItems: 'center', justifyContent: 'center' },
+  line: { flexDirection: 'row', alignItems: 'center', minWidth: 0 },
+  name: { fontWeight: '500', flexShrink: 1, minWidth: 0, marginRight: 5 },
+  subtitle: { flexShrink: 1, minWidth: 0 },
+  badge: { flexShrink: 1, minWidth: 0 },
+  interval: { flexShrink: 1, minWidth: 0, fontVariant: ['tabular-nums'] },
+  itemInfo: { flex: 1, flexShrink: 1, minWidth: 0, gap: 2 },
+  moreButton: { width: 48, height: '100%', paddingRight: 7, alignItems: 'center', justifyContent: 'center' },
 })

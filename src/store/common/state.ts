@@ -1,4 +1,6 @@
+import { Platform, StatusBar } from 'react-native'
 import { type NAV_ID_Type, type COMPONENT_IDS } from '@/config/constant'
+import { getSafeAreaInsetsSync } from '@/utils/nativeModules/utils'
 
 
 export interface InitState {
@@ -15,10 +17,10 @@ const initData = {}
 
 const state: InitState = {
   fontSize: global.lx.fontSize,
-  statusbarHeight: 0,
+  statusbarHeight: Platform.OS == 'ios' ? getSafeAreaInsetsSync().top : StatusBar.currentHeight ?? 0,
   componentIds: {},
-  navActiveId: 'nav_search',
-  lastNavActiveId: 'nav_search',
+  navActiveId: 'nav_today',
+  lastNavActiveId: 'nav_today',
   sourceNames: initData as InitState['sourceNames'],
   bgPic: null,
 }

@@ -1,3 +1,4 @@
+import { PLAYBACK_SOURCE_ORDER } from '@/config/constant'
 import music from '@/utils/musicSdk'
 
 export declare type Source = LX.OnlineSource
@@ -30,8 +31,14 @@ export interface InitState {
   listDetailInfo: ListDetailInfo
 }
 
+const available = music.sources.map(s => s.id as Source).filter(id => music[id].leaderboard?.getBoards)
+const preferred: readonly Source[] = PLAYBACK_SOURCE_ORDER
+
 const state: InitState = {
-  sources: [],
+  sources: [
+    ...preferred.filter(id => available.includes(id)),
+    ...available.filter(id => !preferred.includes(id)),
+  ],
   boards: {},
   listDetailInfo: {
     list: [],
@@ -44,11 +51,5 @@ const state: InitState = {
     id: '',
   },
 }
-
-for (const source of music.sources) {
-  if (!music[source.id as LX.OnlineSource]?.leaderboard?.getBoards) continue
-  state.sources.push(source.id as LX.OnlineSource)
-}
-
 
 export default state

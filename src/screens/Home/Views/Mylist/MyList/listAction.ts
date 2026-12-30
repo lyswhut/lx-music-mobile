@@ -1,4 +1,7 @@
-import { addListMusics, getListMusics, removeListMusics, removeUserList, setFetchingListStatus, updateListMusics } from '@/core/list'
+import { addListMusics, createUserList, getListMusics, removeListMusics, removeUserList, setFetchingListStatus, updateListMusics } from '@/core/list'
+import { exportPlaylistCovers, savePlaylistCover } from '@/core/playlistCover'
+import { showUndoSnackbar } from '@/core/undo'
+import listState from '@/store/list/state'
 import { confirmDialog, handleReadFile, handleSaveFile, showImportTip, toast } from '@/utils/tools'
 import syncSourceList from '@/core/syncSourceList'
 import { log } from '@/utils/log'
@@ -10,12 +13,22 @@ import BackgroundTimer from 'react-native-background-timer'
 import { type FileType } from '@/utils/fs'
 
 export const handleRemove = (listInfo: LX.List.UserListInfo) => {
-  void confirmDialog({
-    message: global.i18n.t('list_remove_tip', { name: listInfo.name }),
-    confirmButtonText: global.i18n.t('list_remove_tip_button'),
-  }).then(isRemove => {
-    if (!isRemove) return
-    void removeUserList([listInfo.id])
+  const info = { ...listInfo }
+  const position = listState.userList.findIndex(list => list.id == info.id)
+  global.app_event.changeLoveListVisible(false)
+  void Promise.all([getListMusics(info.id), exportPlaylistCovers()]).then(async([list, covers]) => {
+    const tracks = [...list]
+    const cover = covers[info.id]
+    await removeUserList([info.id])
+    showUndoSnackbar({
+      message: global.i18n.t('undo_deleted_playlist', { name: info.name }),
+      duration: 5000,
+      onUndo: async() => {
+        await createUserList(position, [info])
+        if (tracks.length) await addListMusics(info.id, tracks, 'bottom')
+        if (cover) await savePlaylistCover(info.id, cover)
+      },
+    })
   })
 }
 

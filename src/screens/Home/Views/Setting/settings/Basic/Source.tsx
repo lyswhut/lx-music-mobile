@@ -14,7 +14,6 @@ import Button from '../../components/Button'
 import UserApiEditModal, { type UserApiEditModalType } from './UserApiEditModal'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
-// import { importUserApi, removeUserApi } from '@/core/userApi'
 
 const apiSourceList = apiSourceInfo.map(api => ({
   id: api.id,
@@ -37,7 +36,6 @@ const Item = ({ id, name, desc, statusLabel, change }: {
 }) => {
   const isActive = useActive(id)
   const theme = useTheme()
-  // const [toggleCheckBox, setToggleCheckBox] = useState(false)
   return (
     <CheckBox marginBottom={5} check={isActive} onChange={() => { change(id) }} need>
       <Text style={styles.sourceLabel}>
@@ -55,6 +53,7 @@ const Item = ({ id, name, desc, statusLabel, change }: {
 
 export default memo(() => {
   const t = useI18n()
+  const theme = useTheme()
   const list = useMemo(() => apiSourceList.map(s => ({
     // @ts-expect-error
     name: t(`setting_basic_source_${s.id}`) || s.name,
@@ -80,12 +79,8 @@ export default memo(() => {
       return {
         id: api.id,
         name: api.name,
-        label: `${api.name}${statusLabel}`,
-        desc: [/^\d/.test(api.version) ? `v${api.version}` : api.version].filter(Boolean).join(', '),
+        desc: /^\d/.test(api.version) ? `v${api.version}` : api.version,
         statusLabel,
-        // status: apiStatus.status,
-        // message: apiStatus.message,
-        // disabled: false,
       }
     })
   }, [userApiListRaw, apiStatus, apiSourceSetting, t])
@@ -98,6 +93,9 @@ export default memo(() => {
   return (
     <SubTitle title={t('setting_basic_source')}>
       <View style={styles.list}>
+        {list.length == 0 && userApiList.length == 0 && (
+          <Text size={14} color={theme['c-font-label']}>{t('setting_basic_source_empty_tip')}</Text>
+        )}
         {
           list.map(({ id, name }) => <Item name={name} id={id} key={id} change={setApiSourceId} />)
         }

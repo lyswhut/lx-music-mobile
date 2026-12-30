@@ -1,5 +1,6 @@
 import musicSdk, { findMusic } from '@/utils/musicSdk'
 import {
+  qualitys,
   // getOtherSource as getOtherSourceFromStore,
   // saveOtherSource as saveOtherSourceFromStore,
   getMusicUrl as getStoreMusicUrl,
@@ -213,16 +214,25 @@ export const getOnlineOtherSourcePicByLocal = async(musicInfo: LX.Music.MusicInf
   })
 }
 
+export const getTrackQualities = (song: LX.Music.MusicInfoOnline, sources: LX.QualityList, unavailable: LX.Quality[]) => {
+  const supported = sources[song.source]
+  return qualitys.filter(q => {
+    const info = song.meta._qualitys[q]
+    // Older saved QQ tracks may contain a zero-sized entry for an absent file.
+    return info && info.size != '0 B' && supported?.includes(q) && !unavailable.includes(q)
+  })
+}
+
 export const TRY_QUALITYS_LIST = ['flac24bit', 'flac', '320k'] as const
 type TryQualityType = typeof TRY_QUALITYS_LIST[number]
 export const getPlayQuality = (highQuality: LX.Quality, musicInfo: LX.Music.MusicInfoOnline): LX.Quality => {
   let type: LX.Quality = '128k'
   if (TRY_QUALITYS_LIST.includes(highQuality as TryQualityType)) {
-    let list = global.lx.qualityList[musicInfo.source]
+    const available = getTrackQualities(musicInfo, global.lx.qualityList, [])
 
     let t = TRY_QUALITYS_LIST
       .slice(TRY_QUALITYS_LIST.indexOf(highQuality as TryQualityType))
-      .find(q => musicInfo.meta._qualitys[q] && list?.includes(q))
+      .find(q => available.includes(q))
 
     if (t) type = t
   }

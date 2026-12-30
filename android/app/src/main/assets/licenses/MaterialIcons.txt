@@ -1,0 +1,4 @@
+Material Icons — Copyright 2018 Google, Inc. All Rights Reserved.
+https://github.com/google/material-design-icons
+Apache License, Version 2.0 (see AndroidLiquidGlass.txt).
+This app contains a subset of the original MaterialIcons font distributed by react-native-vector-icons.

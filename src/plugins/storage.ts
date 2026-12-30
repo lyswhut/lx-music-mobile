@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@/plugins/accountStorage'
 import { log } from '@/utils/log'
 
 const partKeyPrefix = '@___PART___'
@@ -202,5 +202,3 @@ export const clearAll = async() => {
     throw e
   }
 }
-
-export { useAsyncStorage } from '@react-native-async-storage/async-storage'

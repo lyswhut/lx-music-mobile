@@ -13,10 +13,11 @@
 <p align="center">
   🙏 感谢 <a href="https://github.com/ling-yuan">@ling-yuan</a> 提供的代码思路
 </p>
-- **包名调整**：`applicationId` 改为 `com.xiaomi.music`
-- **背屏音乐卡片**：使用背屏可识别的包名，让系统将其识别为音乐应用
-- **背屏歌词**：在 MediaMetadata 中同时写入 `LYRIC` 与 `DISPLAY_DESCRIPTION`，兼容背屏的歌词读取逻辑
-- **补丁脚本**：`dependencies-patch.js` 在依赖安装后自动修补 `react-native-track-player` 的元数据写入逻辑
+- **包名调整**：`applicationId` 改为 `com.xiaomi.music`，使背屏将其识别为音乐应用
+- **背屏音乐卡片**：包名进入背屏音乐应用白名单后，系统通过 `MediaSession` 读取播放信息
+- **背屏歌词**：在 `MediaMetadata` 中写入 `android.media.metadata.LYRIC`，并填充 `DISPLAY_DESCRIPTION`（背屏优先读取该键，为空时才回退 `LYRIC`）
+- **补丁脚本**：`dependencies-patch.js` 在 `npm install` 后自动修补 `react-native-track-player` 的 `TrackMetadata.java` 与 `MetadataManager.java`
+
 > [!CAUTION]
 >包名和签名与原版不同，安装前请先卸载原版 LX Music，无法覆盖安装。
 

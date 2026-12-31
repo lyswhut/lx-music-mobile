@@ -10,7 +10,9 @@
 基于 [lyswhut/lx-music-mobile](https://github.com/lyswhut/lx-music-mobile) 的修改版，主要适配**小米背屏**上的音乐卡片与歌词显示。
 
 ## ✨ 修改内容
-
+<p align="center">
+  🙏 感谢 <a href="https://github.com/ling-yuan">@ling-yuan</a> 提供的代码思路
+</p>
 - **包名调整**：`applicationId` 改为 `com.xiaomi.music`
 - **背屏音乐卡片**：使用背屏可识别的包名，让系统将其识别为音乐应用
 - **背屏歌词**：在 MediaMetadata 中同时写入 `LYRIC` 与 `DISPLAY_DESCRIPTION`，兼容背屏的歌词读取逻辑
@@ -38,5 +40,3 @@
 
 -重构界面风格
 
-
-</p>

@@ -1,58 +1,113 @@
 name: 🐞 报告错误
-description: 报告一个错误（Bug），请先查看常见问题及搜索 Issue 列表中有无你要提的问题。
+description: 报告背屏音乐卡片或歌词显示异常，请先查看常见问题并搜索 Issue 列表。
 title: "[Bug]: "
+labels: ["bug"]
 body:
-- type: checkboxes
-  id: check-answer
-  attributes:
-    label: 解决方案检查
-    description: 请确保你已完成以下所有操作
-    options:
-      - label: 我已阅读 [常见问题](https://lyswhut.github.io/lx-music-doc/mobile/faq)，但没有找到解决方案。
-        required: true
-      - label: 我已搜索 [Issue 列表](https://github.com/lyswhut/lx-music-mobile/issues?q=is%3Aissue+)，但没有发现类似的问题。
-        required: true
-- type: textarea
-  id: expected-behavior
-  attributes:
-    label: 预期行为
-    description: 对期望发生的事情的清晰简明描述。
-  validations:
-    required: true
-- type: textarea
-  id: actual-behavior
-  attributes:
-    label: 实际行为
-    description: 对实际发生的事情的清晰简明描述。
-  validations:
-    required: true
-- type: input
-  id: version
-  attributes:
-    label: LX Music 版本
-    description: 你使用什么版本的 LX Music？
-    placeholder: 例如 1.6.0 arm64-v8a
-  validations:
-    required: true
-- type: input
-  id: last-known-working-version
-  attributes:
-    label: 最后正常的版本
-    description: 如果有，请在此处填写最后正常的版本。
-    placeholder: 1.5.0 arm64-v8a
-- type: input
-  id: operating-system-version
-  attributes:
-    label: 操作系统版本
-    description: |
-      你使用什么版本的操作系统？
-      在 Android 上，通常单击「系统设置 > 关于」。
-      各类厂商定制 Android 系统的位置可能有所不同。
-    placeholder: 例如 Android 15
-  validations:
-    required: true
-- type: textarea
-  id: additional-information
-  attributes:
-    label: 附加信息
-    description: 如果你的问题需要进一步解释，或者你所遇到的问题不容易重现，请在此处添加更多信息。（直接把图片/视频拖到编辑框即可添加图片/视频）
+  - type: checkboxes
+    id: check-answer
+    attributes:
+      label: 提交前检查
+      description: 请确认以下事项，未确认的 issue 可能被直接关闭
+      options:
+        - label: 我已阅读 [README 常见问题](https://github.com/sifansuda/lx-music-mobile-Back-Display#readme)，但没有找到解决方案。
+          required: true
+        - label: 我已搜索 [本仓库 Issue 列表](https://github.com/sifansuda/lx-music-mobile-Back-Display/issues?q=is%3Aissue+)，没有发现类似问题。
+          required: true
+        - label: 我已卸载原版 LX Music 后再安装背屏版（两者签名不同，无法覆盖安装）。
+          required: true
+        - label: 我已在系统背屏设置中开启「沉浸式歌词」开关。
+          required: true
+
+  - type: dropdown
+    id: issue-type
+    attributes:
+      label: 问题类型
+      description: 请选择最接近的一项
+      options:
+        - 背屏音乐卡片不显示
+        - 背屏歌词不显示
+        - 歌词不同步 / 只显示一句
+        - 安装失败 / 无法覆盖安装
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: 预期行为
+      description: 对期望发生的事情的清晰简明描述。
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual-behavior
+    attributes:
+      label: 实际行为
+      description: 对实际发生的事情的清晰简明描述，包括背屏上实际显示了什么。
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 背屏版版本号
+      description: 在应用「关于」页或 APK 文件名中查看，例如 v1.9.4 arm64-v8a
+      placeholder: 例如 v1.9.4 arm64-v8a
+    validations:
+      required: true
+
+  - type: input
+    id: package-name
+    attributes:
+      label: 安装包名
+      description: 如果你自行改过包名请填写，默认背屏版为 com.xiaomi.music
+      placeholder: com.xiaomi.music
+    validations:
+      required: false
+
+  - type: input
+    id: last-known-working-version
+    attributes:
+      label: 最后正常的版本
+      description: 如果有，请填写背屏版中最后一个表现正常的版本。
+      placeholder: 例如 v1.9.3 arm64-v8a
+    validations:
+      required: false
+
+  - type: input
+    id: device
+    attributes:
+      label: 设备型号
+      description: 背屏适配与具体机型有关，请务必填写。
+      placeholder: 例如 小米 17 Pro
+    validations:
+      required: true
+
+  - type: input
+    id: operating-system-version
+    attributes:
+      label: 系统版本
+      description: |
+        请填写澎湃 OS / HyperOS 版本和 Android 版本。
+        在「设置 > 我的设备 > 全部参数与信息」中查看。
+      placeholder: 例如 HyperOS 3.0 / Android 16
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志
+      description: 如有 logcat 或 MediaMetadata 相关信息请粘贴在此处。
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional-information
+    attributes:
+      label: 附加信息
+      description: 需要进一步解释、或问题不易重现时，请在此处添加更多信息。可直接把图片/视频拖到编辑框。
+    validations:
+      required: false

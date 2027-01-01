@@ -22,6 +22,7 @@ import {
 import { getMusicUrl, getPicPath, getLyricInfo } from '@/core/music'
 import { requestMsg } from '@/utils/message'
 import { getRandom } from '@/utils/common'
+import { finishShuffle, isShuffle, shuffleTrack } from './shuffle'
 import { filterList } from './utils'
 import BackgroundTimer from 'react-native-background-timer'
 import { checkIgnoringBatteryOptimization, checkNotificationPermission, debounceBackgroundTimer } from '@/utils/tools'
@@ -43,11 +44,12 @@ const createDelayNextTimeout = (delay: number) => {
 
   const addDelayNextTimeout = () => {
     clearDelayNextTimeout()
+    const source = playerState.playMusicInfo
     timeout = BackgroundTimer.setTimeout(() => {
       timeout = null
-      if (global.lx.isPlayedStop) return
+      if (global.lx.isPlayedStop || source !== playerState.playMusicInfo) return
       console.log('delay next timeout timeout', delay)
-      void playNext(true)
+      void playNext(true, true)
     }, delay)
   }
 
@@ -254,6 +256,7 @@ const handlePlay = async() => {
   if (!musicInfo) return
 
   await setStop()
+  if (isShuffle() && playerState.playMusicInfo.musicInfo !== musicInfo) return
   global.app_event.pause()
 
   clearDelayNextTimeout()
@@ -272,9 +275,9 @@ const handlePlay = async() => {
  */
 export const playListById = async(listId: string, id: string) => {
   const prevListId = playerState.playInfo.playerListId
-  setPlayListId(listId)
   const musicInfo = getList(listId).find(m => m.id == id)
   if (!musicInfo) return
+  setPlayListId(listId)
   setPlayMusicInfo(listId, musicInfo)
   if (settingState.setting['player.isAutoCleanPlayedList'] || prevListId != listId) clearPlayedList()
   clearTempPlayeList()
@@ -296,8 +299,10 @@ export const playList = async(listId: string, index: number) => {
 }
 
 const handleToggleStop = async() => {
+  const stopped = playerState.playMusicInfo
   await stop()
   setTimeout(() => {
+    if (playerState.playMusicInfo !== stopped) return
     setPlayMusicInfo(null, null)
   })
 }
@@ -322,6 +327,10 @@ export const getNextPlayMusicInfo = async(): Promise<LX.Player.PlayMusicInfo | n
 
   if (playerState.playMusicInfo.musicInfo == null) return null
 
+  if (isShuffle()) {
+    const listId = playerState.playInfo.playerListId
+    return listId ? shuffleTrack(listId, 'peek') : null
+  }
   if (randomNextMusicInfo.info) return randomNextMusicInfo.info
 
   const playMusicInfo = playerState.playMusicInfo
@@ -408,7 +417,8 @@ const handlePlayNext = async(playMusicInfo: LX.Player.PlayMusicInfo) => {
  * @param isAutoToggle 是否自动切换
  * @returns
  */
-export const playNext = async(isAutoToggle = false): Promise<void> => {
+export const playNext = async(isAutoToggle = false, failed = false): Promise<void> => {
+  if (failed || !isAutoToggle) finishShuffle(failed ? 'failure' : 'skip')
   if (playerState.tempPlayList.length) { // 如果稍后播放列表存在歌曲则直接播放改列表的歌曲
     const playMusicInfo = playerState.tempPlayList[0]
     removeTempPlayList(0)
@@ -425,6 +435,12 @@ export const playNext = async(isAutoToggle = false): Promise<void> => {
   if (!currentListId) return handleToggleStop()
   const currentList = getList(currentListId)
 
+  if (isShuffle()) {
+    const next = shuffleTrack(currentListId, 'next')
+    if (next) await handlePlayNext(next)
+    else await handleToggleStop()
+    return
+  }
   const playedList = playerState.playedList
 
   if (playedList.length) { // 移除已播放列表内不存在原列表的歌曲
@@ -516,6 +532,14 @@ export const playPrev = async(isAutoToggle = false): Promise<void> => {
   if (!currentListId) return handleToggleStop()
   const currentList = getList(currentListId)
 
+  if (isShuffle()) {
+    const resume = playMusicInfo.isTempPlay && currentList[playInfo.playerPlayIndex]
+    const previous = resume
+      ? { listId: currentListId, musicInfo: resume, isTempPlay: false }
+      : shuffleTrack(currentListId, 'previous')
+    if (previous) await handlePlayNext(previous)
+    return
+  }
   const playedList = playerState.playedList
   if (playedList.length) {
     let currentId: string

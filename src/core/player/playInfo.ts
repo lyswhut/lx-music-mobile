@@ -1,3 +1,4 @@
+import { selectShuffle } from './shuffle'
 import playerActions from '@/store/player/action'
 import playerState from '@/store/player/state'
 
@@ -132,6 +133,7 @@ export const setPlayMusicInfo = (listId: string | null, musicInfo: LX.Download.L
     const { playIndex, playerPlayIndex } = getPlayIndex(listId, musicInfo, isTempPlay)
 
     playerActions.updatePlayIndex(playIndex, playerPlayIndex)
+    selectShuffle()
     global.app_event.musicToggled()
   }
 }

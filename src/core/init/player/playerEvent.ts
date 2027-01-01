@@ -16,7 +16,9 @@ export default () => {
   const startLoadingTimeout = () => {
     // console.log('start load timeout')
     clearLoadingTimeout()
+    const source = playerState.playMusicInfo
     loadingTimeout = BackgroundTimer.setTimeout(() => {
+      if (source !== playerState.playMusicInfo) return
       // if (global.lx.isPlayedStop) {
       //   prevTimeoutId = null
       //   setStatusText('')
@@ -26,7 +28,7 @@ export default () => {
       // 如果加载超时，则尝试刷新URL
       if (prevTimeoutId == playerState.musicInfo.id) {
         prevTimeoutId = null
-        void playNext(true)
+        void playNext(true, true)
       } else {
         prevTimeoutId = playerState.musicInfo.id
         if (playerState.playMusicInfo.musicInfo) setMusicUrl(playerState.playMusicInfo.musicInfo, true)
@@ -46,14 +48,16 @@ export default () => {
     BackgroundTimer.clearTimeout(delayNextTimeout)
     delayNextTimeout = null
   }
-  const addDelayNextTimeout = () => {
+  const addDelayNextTimeout = (source: typeof playerState.playMusicInfo) => {
+    if (source !== playerState.playMusicInfo) return
     clearDelayNextTimeout()
     delayNextTimeout = BackgroundTimer.setTimeout(() => {
+      if (source !== playerState.playMusicInfo) return
       if (global.lx.isPlayedStop) {
         setStatusText('')
         return
       }
-      void playNext(true)
+      void playNext(true, true)
     }, 5000)
   }
 
@@ -107,10 +111,11 @@ export default () => {
 
     if (isActive()) {
       setStatusText(global.i18n.t('player__error'))
-      setTimeout(addDelayNextTimeout)
+      const source = playerState.playMusicInfo
+      setTimeout(() => { addDelayNextTimeout(source) })
     } else {
       console.warn('error skip to next')
-      void playNext(true)
+      void playNext(true, true)
     }
   }
 

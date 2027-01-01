@@ -31,7 +31,7 @@ declare global {
         /**
           * 当前播放歌曲的列表 id
           */
-        listId: string
+        listId: string | null
         /**
           * 是否属于 “稍后播放”
           */
@@ -69,6 +69,7 @@ declare global {
       }
 
       interface SavedPlayInfo {
+        musicId?: string
         time: number
         maxTime: number
         listId: string

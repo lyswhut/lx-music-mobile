@@ -1,3 +1,4 @@
+import { isShuffle, subscribeShuffle } from '@/core/player/shuffle'
 import { getMusicUrl } from '@/core/music'
 import { getNextPlayMusicInfo, resetRandomNextMusicInfo } from '@/core/player/player'
 import { checkUrl } from '@/utils/request'
@@ -36,6 +37,9 @@ const preloadNextMusicUrl = async(curTime: number) => {
 }
 
 export default () => {
+  subscribeShuffle(id => {
+    if (isShuffle() && id == playerState.playInfo.playerListId) resetPreloadInfo()
+  })
   const setProgress = (time: number) => {
     if (!playerState.musicInfo.id) return
     preloadMusicInfo.preProgress = time
@@ -47,8 +51,8 @@ export default () => {
 
   const handleConfigUpdated: typeof global.state_event.configUpdated = (keys, settings) => {
     if (!keys.includes('player.togglePlayMethod')) return
-    if (!preloadMusicInfo.info || preloadMusicInfo.info.isTempPlay) return
     resetRandomNextMusicInfo()
+    if (!preloadMusicInfo.info || preloadMusicInfo.info.isTempPlay) return
     preloadMusicInfo.info = null
     preloadMusicInfo.preProgress = playerState.progress.nowPlayTime
   }

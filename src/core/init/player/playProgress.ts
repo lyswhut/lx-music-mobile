@@ -15,6 +15,7 @@ const delaySavePlayInfo = throttleBackgroundTimer(() => {
     time: playerState.progress.nowPlayTime,
     maxTime: playerState.progress.maxPlayTime,
     listId: playerState.playMusicInfo.listId!,
+    musicId: playerState.playMusicInfo.musicInfo?.id,
     index: playerState.playInfo.playIndex,
   })
 }, 2000)
@@ -122,6 +123,7 @@ export default () => {
         time: playerState.progress.nowPlayTime,
         maxTime: playerState.progress.maxPlayTime,
         listId: playerState.playMusicInfo.listId!,
+        musicId: playerState.playMusicInfo.musicInfo?.id,
         index: playerState.playInfo.playIndex,
       })
     }

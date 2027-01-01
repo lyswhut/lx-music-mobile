@@ -209,7 +209,8 @@ export const getListMusics = async(listId: string): Promise<LX.Music.MusicInfo[]
   if (!listId) return []
   if (allMusicList.has(listId)) return allMusicList.get(listId)!
   const list = await getListMusicsFromStore(listId)
-  return setMusicList(listId, list)
+  // A concurrent search, edit or sync may have loaded newer data during the read.
+  return allMusicList.get(listId) ?? setMusicList(listId, list)
 }
 
 export const listMusicOverwrite = async(listId: string, musicInfos: LX.Music.MusicInfo[]): Promise<string[]> => {

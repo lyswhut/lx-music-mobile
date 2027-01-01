@@ -15,14 +15,14 @@ import Loading from '@/components/common/Loading'
 import { useSettingValue } from '@/store/setting/hook'
 
 export interface ActiveListProps {
-  onShowSearchBar: () => void
+  onLocate: () => void
   onScrollToTop: () => void
 }
 export interface ActiveListType {
   setVisibleBar: (visible: boolean) => void
 }
 
-export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, onScrollToTop }, ref) => {
+export default forwardRef<ActiveListType, ActiveListProps>(({ onLocate, onScrollToTop }, ref) => {
   const theme = useTheme()
   const currentListId = useActiveListId()
   const fetching = useListFetching(currentListId)
@@ -54,7 +54,7 @@ export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, o
 
   useEffect(() => {
     void getListPrevSelectId().then((id) => {
-      setActiveList(id)
+      if (!listState.activeListId) setActiveList(id)
     })
   }, [])
 
@@ -63,8 +63,8 @@ export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, o
       <Icon style={styles.currentListIcon} color={theme['c-button-font']} name="chevron-right" size={12} />
       { fetching ? <Loading color={theme['c-button-font']} style={styles.loading} /> : null }
       <Text style={styles.currentListText} numberOfLines={1} color={theme['c-button-font']}>{currentListName}</Text>
-      <TouchableOpacity style={styles.currentListBtns} onPress={onShowSearchBar}>
-        <Icon color={theme['c-button-font']} name="search-2" />
+      <TouchableOpacity style={styles.currentListBtns} onPress={onLocate} accessibilityRole="button" accessibilityLabel={global.i18n.t('list_locate')}>
+        <Text size={21} color={theme['c-button-font']}>◎</Text>
       </TouchableOpacity>
     </TouchableOpacity>
   )

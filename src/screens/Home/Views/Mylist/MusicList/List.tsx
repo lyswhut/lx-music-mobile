@@ -8,7 +8,7 @@ import { getListPosition, getListPrevSelectId, saveListPosition } from '@/utils/
 // import { useMusicList } from '@/store/list/hook'
 import { getListMusics, setActiveList } from '@/core/list'
 import ListItem, { ITEM_HEIGHT } from './ListItem'
-import { createStyle, getRowInfo } from '@/utils/tools'
+import { createStyle, getRowInfo, toast } from '@/utils/tools'
 import { usePlayInfo, usePlayMusicInfo } from '@/store/player/hook'
 import type { Position } from './ListMenu'
 import type { SelectMode } from './MultipleModeBar'
@@ -27,7 +27,7 @@ export interface ListType {
   setSelectMode: (mode: SelectMode) => void
   selectAll: (isAll: boolean) => void
   getSelectedList: () => LX.List.ListMusics
-  scrollToInfo: (info: LX.Music.MusicInfo) => void
+  scrollToInfo: (listId: string, musicId: string) => void
   scrollToTop: () => void
 }
 
@@ -55,7 +55,11 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
   const [selectedList, setSelectedList] = useState<LX.List.ListMusics>([])
   const selectedListRef = useRef<LX.List.ListMusics>([])
   const currentListIdRef = useRef('')
-  const waitJumpListPositionRef = useRef(false)
+  const pending = useRef<{ listId: string, musicId: string } | null>(null)
+  const [highlight, setHighlight] = useState<string>()
+  const loadedId = useRef('')
+  const highlightTimer = useRef<ReturnType<typeof setTimeout>>()
+  const jump = useRef<ListType['scrollToInfo']>(() => {})
   const rowInfo = useRef(getRowInfo())
   const isShowAlbumName = useSettingValue('list.isShowAlbumName')
   const isShowInterval = useSettingValue('list.isShowInterval')
@@ -85,12 +89,8 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
     getSelectedList() {
       return selectedListRef.current
     },
-    scrollToInfo(info) {
-      void getListMusics(listState.activeListId).then((list) => {
-        const index = list.findIndex(m => m.id == info.id)
-        if (index < 0) return
-        flatListRef.current?.scrollToIndex({ index: Math.floor(index / (rowInfo.current.rowNum ?? 1)), viewPosition: 0.3, animated: true })
-      })
+    scrollToInfo(listId, musicId) {
+      jump.current(listId, musicId)
     },
     scrollToTop() {
       flatListRef.current?.scrollToOffset({
@@ -101,76 +101,94 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
   }))
 
   useEffect(() => {
-    let isUpdateingList = true
-    const updateList = (id: string) => {
-      if (currentListIdRef.current == id) return
-      isUpdateingList = true
-      setList([])
-      currentListIdRef.current = id
-      void Promise.all([getListMusics(id), getListPosition(id)]).then(([list, position]) => {
-        requestAnimationFrame(() => {
-          if (currentListIdRef.current != id) return
-          selectedListRef.current = []
-          setSelectedList([])
-          setList([...list])
-          requestAnimationFrame(() => {
-            isUpdateingList = false
-            listFirstScrollRef.current = true
-            if (waitJumpListPositionRef.current) {
-              waitJumpListPositionRef.current = false
-              if (playerState.playMusicInfo.listId == id && playerState.playInfo.playIndex > -1) {
-                try {
-                  flatListRef.current?.scrollToIndex({ index: Math.floor(playerState.playInfo.playIndex / (rowInfo.current.rowNum ?? 1)), viewPosition: 0.3, animated: false })
-                  return
-                } catch {}
-              }
-            }
-            flatListRef.current?.scrollToOffset({ offset: position, animated: false })
-          })
-        })
+    let revision = 0
+    const showTarget = (id: string, list: LX.List.ListMusics) => {
+      if (!pending.current || pending.current.listId != id) return false
+      const { musicId } = pending.current
+      pending.current = null
+      const index = list.findIndex(m => m.id == musicId)
+      if (index < 0) {
+        toast(global.i18n.t('list_no_target'))
+        return false
+      }
+      flatListRef.current?.scrollToIndex({
+        index: Math.floor(index / (rowInfo.current.rowNum ?? 1)), viewPosition: 0.3, animated: false,
       })
+      setHighlight(musicId)
+      clearTimeout(highlightTimer.current)
+      highlightTimer.current = setTimeout(() => { setHighlight(undefined) }, 1800)
+      return true
     }
-    const handleChange = (ids: string[]) => {
-      if (!ids.includes(listState.activeListId)) return
-      const id = listState.activeListId
-      void getListMusics(id).then((list) => {
-        if (currentListIdRef.current != id) return
+    const load = (id: string, restore: boolean) => {
+      const request = ++revision
+      currentListIdRef.current = id
+      loadedId.current = ''
+      if (restore) {
+        setList([])
+        setHighlight(undefined)
+        if (pending.current?.listId != id) pending.current = null
+      }
+      void Promise.all([getListMusics(id), restore ? getListPosition(id) : 0]).then(([list, position]) => {
+        if (request != revision) return
         selectedListRef.current = []
         setSelectedList([])
         setList([...list])
+        requestAnimationFrame(() => {
+          if (request != revision) return
+          loadedId.current = id
+          if (restore) listFirstScrollRef.current = true
+          if (!showTarget(id, list) && restore) flatListRef.current?.scrollToOffset({ offset: position, animated: false })
+        })
+      }).catch(() => {
+        if (request == revision) toast(global.i18n.t('list_search_failed'))
       })
     }
-
+    const updateList = (id: string) => {
+      if (id != listState.activeListId || currentListIdRef.current == id) return
+      load(id, true)
+    }
+    const handleChange = (ids: string[]) => {
+      const id = listState.activeListId
+      if (ids.includes(id)) load(id, loadedId.current != id)
+    }
+    jump.current = (listId, musicId) => {
+      pending.current = { listId, musicId }
+      setActiveList(listId)
+      if (currentListIdRef.current != listId) updateList(listId)
+      else if (loadedId.current == listId) {
+        const request = revision
+        void getListMusics(listId).then(list => {
+          requestAnimationFrame(() => {
+            if (request == revision) showTarget(listId, list)
+          })
+        })
+      }
+    }
     const handleJumpPosition = () => {
-      requestAnimationFrame(() => {
-        const listId = playerState.playMusicInfo.listId
-        if (!listId) return
-        if (listId != listState.activeListId) {
-          setActiveList(listId)
-          if (currentListIdRef.current != listId) waitJumpListPositionRef.current = true
-        } else if (playerState.playInfo.playIndex > -1) {
-          if (isUpdateingList) waitJumpListPositionRef.current = true
-          else {
-            try {
-              flatListRef.current?.scrollToIndex({ index: Math.floor(playerState.playInfo.playIndex / (rowInfo.current.rowNum ?? 1)), viewPosition: 0.3, animated: true })
-            } catch {}
-          }
-        }
+      global.lx.jumpMyListPosition = false
+      const { listId, musicInfo } = playerState.playMusicInfo
+      if (!listId || !musicInfo || playerState.playInfo.playIndex < 0) {
+        toast(global.i18n.t('list_no_target'))
+        return
+      }
+      jump.current(listId, musicInfo.id)
+    }
+    if (global.lx.jumpMyListPosition) handleJumpPosition()
+    if (listState.activeListId) updateList(listState.activeListId)
+    else {
+      void getListPrevSelectId().then(id => {
+        if (!listState.activeListId) setActiveList(id)
+        updateList(listState.activeListId)
       })
     }
-    if (global.lx.jumpMyListPosition) {
-      global.lx.jumpMyListPosition = false
-      if (playerState.playMusicInfo.listId) {
-        waitJumpListPositionRef.current = true
-        updateList(playerState.playMusicInfo.listId)
-      } else void getListPrevSelectId().then(updateList)
-    } else void getListPrevSelectId().then(updateList)
 
     global.state_event.on('mylistToggled', updateList)
     global.app_event.on('myListMusicUpdate', handleChange)
     global.app_event.on('jumpListPosition', handleJumpPosition)
 
     return () => {
+      revision++
+      clearTimeout(highlightTimer.current)
       global.state_event.off('mylistToggled', updateList)
       global.app_event.off('myListMusicUpdate', handleChange)
       global.app_event.off('jumpListPosition', handleJumpPosition)
@@ -254,6 +272,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
       item={item}
       index={index}
       activeIndex={activeIndex}
+      highlighted={item.id == highlight}
       onPress={handlePress}
       onLongPress={handleLongPress}
       onShowMenu={onShowMenu}

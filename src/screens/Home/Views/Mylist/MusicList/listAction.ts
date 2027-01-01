@@ -2,7 +2,7 @@ import { addListMusics, removeListMusics, updateListMusicPosition, updateListMus
 import { playList, playListById, playNext } from '@/core/player/player'
 import { addTempPlayList } from '@/core/player/tempPlayList'
 import settingState from '@/store/setting/state'
-import { similar, sortInsert, toOldMusicInfo } from '@/utils'
+import { toOldMusicInfo } from '@/utils'
 import { confirmDialog, openUrl, shareMusic, toast } from '@/utils/tools'
 import { addDislikeInfo, hasDislike } from '@/core/dislikeList'
 import playerState from '@/store/player/state'
@@ -72,45 +72,6 @@ export const handleShare = (musicInfo: SelectInfo['musicInfo']) => {
   shareMusic(settingState.setting['common.shareType'], settingState.setting['download.fileName'], musicInfo)
 }
 
-
-export const searchListMusic = (list: LX.Music.MusicInfo[], text: string) => {
-  const fullMathNameResults = new Set<LX.Music.MusicInfo>()
-  const fullMathSingerResults = new Set<LX.Music.MusicInfo>()
-  const fullMathAlbumResults = new Set<LX.Music.MusicInfo>()
-  const textLower = text.toLowerCase()
-  for (const mInfo of list) {
-    if (mInfo.name?.toLowerCase().includes(textLower)) {
-      fullMathNameResults.add(mInfo)
-    } else if (mInfo.singer?.toLowerCase().includes(textLower)) {
-      fullMathSingerResults.add(mInfo)
-    } else if (mInfo.meta.albumName?.toLowerCase().includes(textLower)) {
-      fullMathAlbumResults.add(mInfo)
-    }
-  }
-  let result: LX.Music.MusicInfo[] = []
-  let rxp = new RegExp(text.split('').map(s => s.replace(/[.*+?^${}()|[\]\\]/, '\\$&')).join('.*') + '.*', 'i')
-  for (const mInfo of list) {
-    if (fullMathNameResults.has(mInfo) || fullMathSingerResults.has(mInfo) || fullMathAlbumResults.has(mInfo)) continue
-
-    const str = `${mInfo.name}${mInfo.singer}${mInfo.meta.albumName ? mInfo.meta.albumName : ''}`
-    if (rxp.test(str)) result.push(mInfo)
-  }
-
-  const sortedList: Array<{ num: number, data: LX.Music.MusicInfo }> = []
-
-  for (const mInfo of result) {
-    sortInsert(sortedList, {
-      num: similar(text, `${mInfo.name}${mInfo.singer}${mInfo.meta.albumName ? mInfo.meta.albumName : ''}`),
-      data: mInfo,
-    })
-  }
-  return [
-    ...fullMathNameResults.values(),
-    ...fullMathSingerResults.values(),
-    ...fullMathAlbumResults.values(),
-    ...sortedList.map(item => item.data).reverse(),
-  ]
-}
 
 export const handleShowMusicSourceDetail = async(minfo: SelectInfo['musicInfo']) => {
   const url = musicSdk[minfo.source as LX.OnlineSource]?.getMusicDetailPageUrl(toOldMusicInfo(minfo))

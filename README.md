@@ -7,7 +7,7 @@
   <a href="https://github.com/sifansuda/lx-music-mobile-Back-Display/pulls"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs"></a>
 </p>
 
-基于 [lyswhut/lx-music-mobile](https://github.com/lyswhut/lx-music-mobile) 的修改版，主要适配**小米背屏**上的音乐卡片与歌词显示。
+
 
 ## ✨ 修改内容
 <p align="center">
